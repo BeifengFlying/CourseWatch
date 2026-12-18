@@ -197,7 +197,13 @@ Only selected courses are synchronized. An expired login or manual verification 
 
 Totals include the native app, Node and attributed WebKit helpers. CPU 100% represents one logical core. RSS may double-count shared pages. Minimizing or closing the window releases the WebView while reminders continue.
 
-**Local benchmarks:** Repeated sync took 87% less time and task reads took 91% less time. With 500 unchanged calendar entries, the Node process used 96% less energy over 100 simulated polls. These comparisons cover separate optimization stages on 0.2.44, not whole-system power or battery life.
+### 0.3.0 benchmark comparison
+
+With the same task snapshot, repeat sync was **7.79×** as fast and task reads were **11.14×** as fast. Idle calendar polling used **4.41%** of the original process energy, and serialized model updates were **1.85%** of their original size.
+
+![Time down 87% for sync and 91% for reads, startup RSS down 8%, polling energy down 96%, messages down 98%, app size down 14.5% and compact DMG down 30.1%](docs/images/performance-0.3.0-en.png)
+
+The baselines are local builds at different stages of the 0.2.44 optimizations. Energy covers only the Node process over 100 simulated polls with 500 unchanged calendar entries, not system power or battery life. [Test conditions](docs/RELEASE-0.3.0.md#测试环境与对照)
 
 [0.3.0 CPU and memory](docs/verification/macos-performance-2026-12-18.json) · [Timing and memory](docs/verification/PERFORMANCE-2026-12-18.md) · [Process energy](docs/verification/ENERGY-2026-12-18.md)
 
