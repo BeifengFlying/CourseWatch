@@ -66,7 +66,7 @@ try {
     Start-Sleep -Milliseconds 500
   }
   if (!$quitButton) { throw 'First launch did not offer rejecting the agreement.' }
-  foreach ($text in @('本软件完全免费。', '如果你是在其他付费渠道获取此软件，请立即退款并举报该商家。', '项目源码地址：https://github.com/BeifengFlying/CourseWatch', '用户协议全文')) {
+  foreach ($text in @('官方版本免费下载。', '原创内容采用 GPL-3.0-only，第三方组件适用各自许可。', '项目源码地址：https://github.com/BeifengFlying/CourseWatch', '用户协议全文')) {
     $named = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $text)
     $control = $rejectedWindow.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $named)
     if (!$control -or $control.Current.IsOffscreen) { throw "Consent text unavailable: $text" }
@@ -83,7 +83,7 @@ try {
   $quitButton.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
   if (!$rejected.WaitForExit(5000)) { throw 'Rejecting the agreement did not exit the application.' }
   if ((Test-Path (Join-Path $data 'user-agreement.json')) -or (Test-Path (Join-Path $data 'service.pid'))) { throw 'Rejection left acceptance or a running backend.' }
-  Write-Host 'First launch: free notice, refund warning, repository, full terms and rejection passed.'
+  Write-Host 'First launch: free download notice, GPL notice, repository, full terms and rejection passed.'
 } finally { if (!$rejected.HasExited) { Stop-Process -Id $rejected.Id -Force -ErrorAction SilentlyContinue } }
 $process = Start-Process -FilePath $executable -PassThru
 $backendPid = $null

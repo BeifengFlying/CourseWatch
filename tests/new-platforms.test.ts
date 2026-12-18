@@ -121,3 +121,29 @@ it('U校园后台遇到令牌失效时只恢复一次官网会话，重新读取
   expect(second.get.mock.calls[0][1]).toMatchObject({headers:{Authorization:'refreshed-fixture'}});
  }finally{read.mockRestore();save.mockRestore();restore.mockRestore();client.mockRestore();}
 });
+
+it('U校园普通扫描不读取 HTTP 快照，不覆盖浏览器存储', async () => {
+ const { request } = await import('playwright');
+ const { Vault } = await import('../packages/adapters/src/vault.js');
+ const { Adapters } = await import('../packages/adapters/src/index.js');
+ const full = { cookies: [], origins: [
+  { origin: unipusOrigin, localStorage: [{ name: 'PORTAL_STATE_PERSISTENT', value: JSON.stringify({ tokenInfo: { jwt: 'fixture' } }) }] },
+  { origin: 'https://ucontent.unipus.cn', localStorage: [], indexedDB: [{ name: 'course-state', version: 1, stores: [] }] },
+ ] };
+ const read = vi.spyOn(Vault.prototype, 'read').mockResolvedValue(full);
+ const save = vi.spyOn(Vault.prototype, 'save').mockResolvedValue(undefined);
+ const storageState = vi.fn(async () => ({ cookies: [], origins: full.origins.slice(0, 1) }));
+ const dispose = vi.fn(async () => {});
+ const client = vi.spyOn(request, 'newContext').mockResolvedValue({
+  storageState, dispose,
+  get: async (url: string) => ({ url: () => url, status: () => 200, ok: () => true, headers: () => ({}), dispose: async () => {},
+   text: async () => url === unipusUrls.courses ? shelf : url === unipusUrls.homework ? json({data:{homework:{total:0,items:[]}}}) : json({data:{totalCount:0,items:[]}}) }),
+ } as any);
+ try {
+  const result = await new Adapters('unused-snapshot-test').scan({id:'unipus',accountId:randomUUID(),enabled:true,sources:[],loginStatus:'logged_in',lastScanAt:null,lastSuccessAt:null,nextScanAt:0,failures:0,lastOutcome:'not_scanned',message:''});
+  expect(result.outcome).toBe('partial');
+  expect(storageState).not.toHaveBeenCalled();
+  expect(save).not.toHaveBeenCalled();
+  expect(dispose).toHaveBeenCalledOnce();
+ } finally { client.mockRestore(); save.mockRestore(); read.mockRestore(); }
+});

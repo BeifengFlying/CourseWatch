@@ -268,28 +268,7 @@ await cp(app, join(imageRoot, "CourseWatch.app"), {
   recursive: true,
   verbatimSymlinks: true,
 });
-const imageArgs = [
-  "create",
-  "-volname",
-  "CourseWatch",
-  "-srcfolder",
-  imageRoot,
-  "-format",
-  // LZMA images are supported from macOS 10.15; this app requires macOS 14.
-  "ULMO",
-  dmg,
-];
-for (let attempt = 0; ; attempt++) {
-  try {
-    execFileSync("hdiutil", imageArgs, { cwd: root, stdio: ["ignore", "inherit", "pipe"] });
-    break;
-  } catch (error) {
-    const detail = (error as { stderr?: Buffer }).stderr?.toString() ?? "";
-    if (!/Resource busy/i.test(detail) || attempt >= 2) throw error;
-    console.warn("hdiutil 资源暂时占用，稍后重试生成 DMG");
-    await new Promise(resolve => setTimeout(resolve, 1500 * (attempt + 1)));
-  }
-}
+run(".cache/dmg-env/bin/python", ["scripts/macos-dmg.py", imageRoot, dmg]);
 run("hdiutil", ["verify", dmg]);
 const sha = createHash("sha256")
   .update(await readFile(dmg))

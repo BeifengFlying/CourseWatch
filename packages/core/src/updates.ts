@@ -5,9 +5,19 @@ import { UPDATE_API_URL, UPDATE_INTERVAL_MS, UPDATE_REPOSITORY, isNewerVersion, 
 
 const Release = z.object({
   tag_name: z.string().max(80), draft: z.boolean(), prerelease: z.boolean(),
+  assets: z.array(z.object({ name: z.string(), state: z.string() })).optional(),
   body: z.string().nullable(), html_url: z.string(),
 });
 // Only project release metadata is fetched; remote text is never executed or rendered as HTML.
+function selectInstaller(version: string, assets: z.infer<typeof Release>['assets']) {
+  const names = new Set(assets?.filter(asset => asset.state === 'uploaded').map(asset => asset.name));
+  const prefix = 'CourseWatch-' + version + '-';
+  const candidates = process.platform === 'darwin'
+    ? ['-lean-hfs.dmg', '-hfs.dmg', '.dmg'].map(suffix => 'mac-' + process.arch + suffix)
+    : process.platform === 'win32' ? ['win-x64-setup.exe'] : [];
+  return candidates.map(name => prefix + name).find(name => names.has(name));
+}
+
 export function newestRelease(value: unknown): AppRelease | null {
   if (!Array.isArray(value) || value.length > 20) throw new Error('更新列表格式无效');
   let latest: AppRelease | null = null;
@@ -21,6 +31,7 @@ export function newestRelease(value: unknown): AppRelease | null {
     const url = `https://github.com/${UPDATE_REPOSITORY}/releases/tag/${release.tag_name}`;
     if (release.html_url !== url || !safeReleasePage(url)) continue;
     if (!latest || isNewerVersion(version, latest.version) || version === latest.version && url.endsWith('-desktop') && !latest.url.endsWith('-desktop')) latest = {
+      installer: selectInstaller(version, release.assets),
       version, url, notes: (release.body ?? '').slice(0, 8000), prerelease: release.prerelease,
     };
   }

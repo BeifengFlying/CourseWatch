@@ -9,7 +9,8 @@ import {
   timingSafeEqual,
 } from "node:crypto";
 import { existsSync } from "node:fs";
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
+import { iconSvg } from "../../../packages/core/src/icon.js";
 import { resolve, join } from "node:path";
 import { z } from "zod";
 import { Store } from "../../../packages/storage/src/index.js";
@@ -88,7 +89,9 @@ export async function createServer(options: {
     }
   });
   await app.register(rateLimit, { global: false, max: 120, timeWindow: "1 minute" });
-  const mobileNotifications = registerNotificationRoutes(app, engine, options.dir, options.notificationSecrets);
+  const { mobile: mobileNotifications, calendarRevision } = registerNotificationRoutes(
+    app, engine, options.dir, options.notificationSecrets,
+  );
   const nativeToken = process.env.COURSEWATCH_NATIVE_TOKEN;
   const previous = store.get<string | null>("nativeClient", null);
   if (previous) store.run("DELETE FROM clients WHERE hash=?", previous);
@@ -111,27 +114,35 @@ export async function createServer(options: {
     `${code}\n有效至 ${new Date(codeExpires).toISOString()}\n`,
     { mode: 0o600 },
   );
-  const state = (): PlatformState[] =>
-    Object.keys(platforms).map((id) =>
-      store.get<PlatformState>(`platform:${id}`, {
-        id: id as PlatformId,
-        accountId: randomUUID(),
-        enabled: false,
-        added: !discoversCourses(id as PlatformId),
-        sources: [],
-        loginStatus: "unknown",
-        lastScanAt: null,
-        lastSuccessAt: null,
-        nextScanAt: Date.now(),
-        failures: 0,
-        lastOutcome: "not_scanned",
-        message: discoversCourses(id as PlatformId)
-          ? "登录后自动读取课程、作业和考试；真实账号覆盖尚待验证"
-          : platforms[id as PlatformId].adapted
-          ? "请先登录并配置任务列表；尚未验证完整覆盖"
-          : "暂未适配：当前仅提供官方登录入口",
-      }),
-    );
+  function platformState(id: PlatformId): PlatformState {
+    // Default account IDs are only needed on first use, not on every health poll.
+    const saved = store.get<PlatformState | null>(`platform:${id}`, null);
+    if (saved) return saved;
+    return {
+      id,
+      accountId: randomUUID(),
+      enabled: false,
+      added: !discoversCourses(id),
+      sources: [],
+      loginStatus: "unknown",
+      lastScanAt: null,
+      lastSuccessAt: null,
+      nextScanAt: Date.now(),
+      failures: 0,
+      lastOutcome: "not_scanned",
+      message: discoversCourses(id)
+        ? "登录后自动读取课程、作业和考试；真实账号覆盖尚待验证"
+        : platforms[id].adapted
+        ? "请先登录并配置任务列表；尚未验证完整覆盖"
+        : "暂未适配：当前仅提供官方登录入口",
+    };
+  }
+  const platformIds = Object.keys(platforms) as PlatformId[];
+  const state = () => platformIds.map(platformState);
+  function currentCourses() {
+    const accounts = new Map(state().map(p => [p.id, p.accountId]));
+    return engine.courses().filter(c => accounts.get(c.platform) === c.accountId);
+  }
   for (const p of state())
     if (!store.get(`platform:${p.id}`, null)) store.set(`platform:${p.id}`, p);
   const save = (p: PlatformState) => store.set(`platform:${p.id}`, p);
@@ -266,38 +277,47 @@ export async function createServer(options: {
       return { token };
     },
   );
-  app.get("/api/health", async () => {
+  function monitorStatus() {
     const currentPlatforms = state();
+    const degraded = currentPlatforms.some(p => p.enabled &&
+      ["failed", "auth_required", "verification_required"].includes(p.lastOutcome));
     return {
-    browserMode:
-      "system",
-    browserAvailable: await browserAvailable(),
-    nativeRenderer:
-      process.env.COURSEWATCH_NATIVE_NOTIFICATIONS === "1"
-        ? store.get("nativeRenderer", null)
-        : undefined,
-    version: APP_VERSION,
-    updates: updates.status(),
-    status: currentPlatforms.some(
-      (p) =>
-        p.enabled &&
-        ["failed", "auth_required", "verification_required"].includes(
-          p.lastOutcome,
-        ),
-    )
-      ? "degraded"
-      : "running",
-    monitoring: store.get("monitoring", true),
-    activeLogin: adapters.activeLogin,
-    enabledPlatforms: currentPlatforms.filter((p) => p.enabled).length,
-    unreadCount: store.all<{ n: number }>("SELECT count(*) AS n FROM outbox WHERE read_at IS NULL AND COALESCE(error,'')!='平台已停用'")[0].n,
-    nativePending: process.env.COURSEWATCH_NATIVE_NOTIFICATIONS === "1" && store.all(
-      "SELECT 1 FROM outbox WHERE delivered_at IS NULL AND (? OR kind='test') LIMIT 1",
-      engine.settings().nativeNotifications ? 1 : 0,
-    ).length > 0,
-    memory: { rss: process.memoryUsage.rss() },
-    uptime: process.uptime(),
-    experimental: true,
+      status: degraded ? "degraded" : "running",
+      monitoring: store.get("monitoring", true),
+      enabledPlatforms: currentPlatforms.filter(p => p.enabled).length,
+      nativePending: process.env.COURSEWATCH_NATIVE_NOTIFICATIONS === "1" && !!store.first(
+        "SELECT 1 FROM outbox WHERE delivered_at IS NULL AND (? OR kind='test') LIMIT 1",
+        engine.settings().nativeNotifications ? 1 : 0,
+      ),
+    };
+  }
+  // The menu bar needs neither release notes nor a browser probe every 15s.
+  app.get("/api/native/pulse", () => {
+    const status = monitorStatus();
+    try {
+      return { ...status, calendarRevision: calendarRevision() };
+    } catch (error) {
+      // A calendar failure must not block menu startup or pending notifications.
+      diagnostics.record("service", "calendar-revision-error", { reason: diagnosticReason(error) });
+      return status;
+    }
+  });
+  app.get("/api/health", async () => {
+    return {
+      ...monitorStatus(),
+      browserMode: "system",
+      browserAvailable: await browserAvailable(),
+      nativeRenderer: process.env.COURSEWATCH_NATIVE_NOTIFICATIONS === "1"
+        ? store.get("nativeRenderer", null) : undefined,
+      version: APP_VERSION,
+      updates: updates.status(),
+      activeLogin: adapters.activeLogin,
+      unreadCount: store.first<{ n: number }>(
+        "SELECT count(*) AS n FROM outbox WHERE read_at IS NULL AND COALESCE(error,'')!='平台已停用'",
+      )!.n,
+      memory: { rss: process.memoryUsage.rss() },
+      uptime: process.uptime(),
+      experimental: true,
     };
   });
   app.get("/api/tasks", (req) => {
@@ -366,7 +386,7 @@ export async function createServer(options: {
       })
       .strict()
       .parse(req.body);
-    const previous = engine.schedules().find((s) => s.id === req.params.id);
+    const previous = engine.schedule(req.params.id);
     if (!previous) return reply.code(404).send({ error: "日程不存在" });
     const changed =
       (patch.dueAt !== undefined && patch.dueAt !== previous.dueAt) ||
@@ -414,21 +434,21 @@ export async function createServer(options: {
           : "按需浏览器 · 扫描后回收",
     })),
   }));
-  app.get("/api/courses", () => ({ items: engine.courses().filter(c => state().some(p => p.id === c.platform && p.accountId === c.accountId)) }));
+  app.get("/api/courses", () => ({ items: currentCourses() }));
   app.post<{ Params: { id: string } }>("/api/platforms/:id/courses/selection", (req, reply) => {
     const platform = PlatformId.parse(req.params.id);
     const { ids } = z.object({ ids: z.array(z.string().max(100)).max(2000) }).strict().parse(req.body);
-    const p = state().find(p => p.id === platform)!;
+    const p = platformState(platform);
     if (!engine.selectCourses(platform, p.accountId, ids)) return reply.code(400).send({ error: "课程不存在，请刷新课程列表" });
     p.nextScanAt = Date.now(); save(p);
     return { ok: true, message: "课程选择已保存" };
   });
   app.patch<{ Params: { id: string } }>("/api/courses/:id", (req, reply) => {
     const { enabled } = z.object({ enabled: z.boolean() }).strict().parse(req.body);
-    const c = engine.courses().find(c => c.id === req.params.id && state().some(p => p.id === c.platform && p.accountId === c.accountId));
+    const c = currentCourses().find(c => c.id === req.params.id);
     if (!c) return reply.code(404).send({ error: "课程不存在" });
     engine.selectCourses(c.platform, c.accountId, enabled ? [c.id] : [], Date.now(), [c.id]);
-    const p = state().find(p => p.id === c.platform)!;
+    const p = platformState(c.platform);
     p.nextScanAt = Date.now(); save(p);
     return { ok: true, message: enabled ? "课程已添加" : "课程已移除，可重新添加" };
   });
@@ -448,26 +468,25 @@ export async function createServer(options: {
         .send({ error: "暂未适配：当前仅提供官方登录入口" });
     if (body.sources?.some((s) => !safeMonitorUrl(id, s.url)))
       throw new z.ZodError([]);
-    const p = state().find((p) => p.id === id)!;
+    const p = platformState(id);
     if (
       body.sources &&
       new Set(body.sources.map((s) => s.url)).size !== body.sources.length
     )
       throw new z.ZodError([]);
     const { courseIds, ...changes } = body;
-    if (courseIds && !engine.courses().some(c => c.platform === id && c.accountId === p.accountId) && courseIds.length)
-      return reply.code(400).send({ error: "课程不存在，请刷新课程列表" });
-    if (courseIds && courseIds.some(courseId => !engine.courses().some(c => c.id === courseId && c.platform === id && c.accountId === p.accountId)))
-      return reply.code(400).send({ error: "课程不存在，请刷新课程列表" });
-    store.db.transaction(() => {
-      if (courseIds) engine.selectCourses(id, p.accountId, courseIds);
+    const saved = store.db.transaction(() => {
+      if (courseIds && !engine.selectCourses(id, p.accountId, courseIds)) return false;
       Object.assign(p, changes);
       save(p);
+      return true;
     })();
+    if (!saved) return reply.code(400).send({ error: "课程不存在，请刷新课程列表" });
     if (p.added === false) p.enabled = false;
     if (body.added === false && adapters.activeLogin === id) await adapters.cancel();
     p.nextScanAt = Date.now();
     save(p);
+    if (discoversCourses(id)) scheduleCourseCheck(30000);
     return { ok: true };
   });
   app.post<{ Params: { id: string } }>(
@@ -492,7 +511,7 @@ export async function createServer(options: {
       const id = PlatformId.parse(req.params.id);
       try {
         const result = await adapters.finish(id);
-        const p = state().find((p) => p.id === id)!;
+        const p = platformState(id);
         if (id === "chaoxing" && Array.isArray(result?.courses)) {
           // Reuse the protected course response already checked during login.
           // Course discovery does not select courses or claim task coverage.
@@ -513,6 +532,7 @@ export async function createServer(options: {
           p.enabled = true;
         }
         save(p);
+        if (discoversCourses(id)) scheduleCourseCheck(30000);
         return { ok: true, ...(id === "chaoxing" && Array.isArray(result?.courses) ? {
           message: `登录已保存，已读取 ${result.courses.length} 门课程；请选择需要同步的课程`,
         } : {}) };
@@ -711,8 +731,10 @@ export async function createServer(options: {
   let lastTick = Date.now();
   async function scanOne(p: PlatformState) {
     const now = Date.now();
-    const selectedCourseKeys = engine.courses().filter(c => c.platform === p.id && c.accountId === p.accountId && c.status === "enabled").map(c => c.key);
-    const result = await adapters.scan({ ...p, ...(discoversCourses(p.id) ? { selectedCourseKeys } : {}) });
+    const selectedCourseKeys = discoversCourses(p.id)
+      ? engine.courses().filter(c => c.platform === p.id && c.accountId === p.accountId && c.status === "enabled").map(c => c.key)
+      : undefined;
+    const result = await adapters.scan({ ...p, ...(selectedCourseKeys ? { selectedCourseKeys } : {}) });
     engine.apply(result);
     if (discoversCourses(p.id)) store.set(`courseScanSlot:${p.id}`, courseScanSlot(now));
     diagnostics.record(p.id, 'scan-result', { stage: result.outcome, facts: { durationMs: Date.now() - now, courses: result.courses?.length ?? 0, issues: result.issues.length } });
@@ -733,7 +755,7 @@ export async function createServer(options: {
         Math.min(3600000, 60000 * 2 ** Math.min(p.failures, 6)),
       ) +
       Math.floor(Math.random() * 10000);
-    const current = state().find((item) => item.id === p.id)!;
+    const current = platformState(p.id);
     save({ ...p, enabled: current.enabled, sources: current.sources });
     return {
       platform: p.id,
@@ -783,6 +805,7 @@ export async function createServer(options: {
   });
   app.post("/api/monitor/start", () => {
     store.set("monitoring", true);
+    scheduleCourseCheck(30000);
     return { ok: true };
   });
   app.post("/api/monitor/stop", () => {
@@ -795,6 +818,7 @@ export async function createServer(options: {
     try {
       const now = Date.now();
       if (now - lastTick > 90000 || now < lastTick) {
+        scheduleCourseCheck(0);
         for (const [i, p] of state().entries()) {
           p.nextScanAt = now + i * 15000;
           save(p);
@@ -814,22 +838,34 @@ export async function createServer(options: {
     }
   }
   async function scanScheduledCourses() {
-    if (stopping || !store.get('monitoring', true) || adapters.activeLogin || scanning) return;
+    if (stopping || !store.get('monitoring', true)) return "idle";
+    if (adapters.activeLogin || scanning) return "deferred";
     const slot = courseScanSlot();
     const ids = state().filter(p => p.added && p.enabled && discoversCourses(p.id)
       && !['auth_required', 'verification_required'].includes(p.loginStatus)
       && store.get<number>(`courseScanSlot:${p.id}`, -1) !== slot).map(p => p.id);
     if (ids.length) await scan(ids);
+    return courseScanSlot() === slot ? "idle" : "deferred";
   }
   let courseTimer: ReturnType<typeof setTimeout> | undefined;
+  let courseCheckAt = Infinity;
+  // A completed slot needs no further polling. Keep the earliest wake-up when
+  // settings change, the collector is busy, or a scan crosses a boundary.
+  function scheduleCourseCheck(maxDelay = Infinity) {
+    if (options.test || stopping) return;
+    const now = Date.now();
+    const due = Math.min(nextCourseScanAt(now), now + maxDelay);
+    if (courseTimer && courseCheckAt <= due && courseCheckAt > now) return;
+    if (courseTimer) clearTimeout(courseTimer);
+    courseCheckAt = due;
+    courseTimer = setTimeout(courseClockTick, due - now);
+  }
   async function courseClockTick() {
-    try { await scanScheduledCourses(); }
+    courseTimer = undefined;
+    let retry = true;
+    try { retry = await scanScheduledCourses() === "deferred"; }
     catch (error) { diagnostics.record('service', 'scheduled-course-scan-error', { reason: diagnosticReason(error) }); }
-    finally {
-      // Retry a deferred boundary after login or a busy collector, and coalesce
-      // missed boundaries after sleep into one scan of the current slot.
-      if (!stopping) courseTimer = setTimeout(courseClockTick, Math.min(30000, nextCourseScanAt() - Date.now()));
-    }
+    finally { scheduleCourseCheck(retry ? 30000 : Infinity); }
   }
   let reminderRunning = false;
   let mobileWork: Promise<void> | undefined;
@@ -863,8 +899,16 @@ export async function createServer(options: {
     : setInterval(reminderTick, 15000);
   if (!options.test) void reminderTick();
   const root = resolve("dist/web");
-  if (existsSync(root)) await app.register(fastifyStatic, { root });
-  else
+  if (existsSync(root)) {
+    // Vite omits the raster wrapper when it can be reproduced byte for byte.
+    if (!existsSync(join(root, "coursewatch.svg")) && existsSync(join(root, "coursewatch.png"))) {
+      app.get("/coursewatch.svg", async (_, reply) => {
+        const png = await readFile(join(root, "coursewatch.png"));
+        return reply.type("image/svg+xml").send(iconSvg(png));
+      });
+    }
+    await app.register(fastifyStatic, { root });
+  } else
     app.get("/", (_, reply) =>
       reply
         .type("text/plain")
@@ -884,6 +928,6 @@ export async function createServer(options: {
   });
   if (!options.test) timer = setTimeout(tick, 1500);
   if (!options.test) updates.start();
-  if (!options.test) courseTimer = setTimeout(courseClockTick, Math.min(3000, nextCourseScanAt() - Date.now()));
+  scheduleCourseCheck(3000);
   return { app, store, engine, pairingCode: code, scan, scanScheduledCourses, mobileNotifications };
 }

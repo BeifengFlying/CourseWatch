@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
-import nodemailer from "nodemailer";
-import * as webpush from "web-push";
+import type { PushSubscription } from "web-push";
 import type { Engine } from "../../core/src/index.js";
 import type { Store } from "../../storage/src/index.js";
 import { Vault } from "../../adapters/src/vault.js";
@@ -13,7 +12,7 @@ import {
 export interface NotificationSecrets {
   password?: string;
   vapid?: { publicKey: string; privateKey: string };
-  subscriptions?: Record<string, webpush.PushSubscription>;
+  subscriptions?: Record<string, PushSubscription>;
 }
 export interface SecretStorage {
   read(id: string): Promise<any>;
@@ -57,6 +56,8 @@ export class MobileNotifications {
     await work;
   }
   async publicKey() {
+    // Users without a configured channel need neither transport at startup.
+    const webpush = await import("web-push");
     await this.updateSecrets((current) =>
       current.vapid
         ? current
@@ -75,6 +76,7 @@ export class MobileNotifications {
     const c = mobileConfig(this.store).email;
     const password = (await this.readSecrets()).password;
     if (!password) throw new Error("missing-credentials");
+    const { default: nodemailer } = await import("nodemailer");
     const transport = nodemailer.createTransport({
       host: c.host,
       port: c.port,
@@ -108,6 +110,7 @@ export class MobileNotifications {
       throw Object.assign(new Error("subscription-missing"), {
         statusCode: 410,
       });
+    const webpush = await import("web-push");
     await webpush.sendNotification(
       subscription,
       JSON.stringify({
@@ -160,6 +163,8 @@ export class MobileNotifications {
   }
   async drain(engine: Engine) {
     if (this.active || this.configuring) return;
+    // Include delayed retries: even those must still be cancelled after 24 hours.
+    if (!this.store.first("SELECT 1 FROM notification_deliveries WHERE status='pending' LIMIT 1")) return;
     this.active = true;
     try {
       const now = Date.now();
@@ -212,7 +217,7 @@ export class MobileNotifications {
           continue;
         }
         if (row.task_id) {
-          const task = engine.tasks().find((t) => t.id === row.task_id);
+          const task = engine.task(row.task_id);
           if (task && !engine.courseEnabled(task)) {
             update("cancelled", "课程未选择");
             continue;

@@ -7,7 +7,7 @@ const browsers: Browser[] = [];
 const launches: LaunchOptions[] = [];
 const origin = 'https://ucontent.unipus.cn';
 const fixture = '<div class="reading-content">阅读内容</div>';
-async function launch(options: LaunchOptions) {
+async function launch(options: LaunchOptions, pendingScript?: Promise<void>) {
   launches.push(options);
   // Explicit foreground requests are recorded but rendered headlessly in tests.
   const browser = await chromium.launch({ ...options, channel: 'chromium', headless: true });
@@ -15,7 +15,15 @@ async function launch(options: LaunchOptions) {
   const create = browser.newContext.bind(browser);
   browser.newContext = async options => {
     const context = await create(options);
-    await context.route('**/*', route => route.fulfill({contentType:'text/html',body:fixture}));
+    await context.route('**/*', async route => {
+      if (pendingScript && new URL(route.request().url()).pathname === '/pending.js') {
+        await pendingScript;
+        await route.fulfill({contentType:'text/javascript',body:''}).catch(() => {});
+      } else {
+        const body = pendingScript ? fixture + '<script defer src="/pending.js"></script>' : fixture;
+        await route.fulfill({contentType:'text/html',body});
+      }
+    });
     return context;
   };
   return browser;
@@ -33,8 +41,8 @@ it('后台启动没有原生窗口参数，页面请求 focus 和 popup 后保�
     document.addEventListener('mousemove',()=>{window.focus();window.open('/course/#/popup','keepalive-popup');});
   });
   expect(await keepUnipusActive(page,undefined,0)).toBe(true);
-  expect(await keepUnipusActive(page,undefined,299999)).toBe(false);
-  expect(await keepUnipusActive(page,undefined,300000)).toBe(true);
+  expect(await keepUnipusActive(page,undefined,59999)).toBe(false);
+  expect(await keepUnipusActive(page,undefined,60000)).toBe(true);
   expect(launches).toHaveLength(1); expect(launches[0].headless).toBe(true);
   await releaseUnipusActivity(page);
 });
@@ -71,4 +79,38 @@ it('已取消的打开请求不启动前台浏览器，启动失败保留原后�
   fail=true;
   await expect(session.switchMode(false,new AbortController().signal)).rejects.toThrow('fixture-launch-failed');
   expect(session.background).toBe(true);expect(page.isClosed()).toBe(false);
+});
+
+it('打开运行窗口不等官网脚本加载完，登录页面仍可供本人处理', async () => {
+  let releaseScript!: () => void;
+  const pendingScript = new Promise<void>(resolve => { releaseScript = resolve; });
+  const session = new UnipusWindow({},true,options=>launch(options,options.headless ? undefined : pendingScript));
+  try {
+    await session.start({cookies:[],origins:[]});
+    const page = await session.context!.newPage();
+    const login = 'https://sso.unipus.cn/sso/login';
+    await page.goto(login);
+    await session.switchMode(false,new AbortController().signal);
+    const opened = session.context!.pages()[0];
+    expect(opened.url()).toBe(login);
+    expect(await opened.evaluate(()=>document.readyState)).not.toBe('complete');
+    expect(page.isClosed()).toBe(true);
+    releaseScript();
+    await opened.waitForLoadState('domcontentloaded');
+  } finally { releaseScript(); }
+}, 10000);
+
+it('转回后台未确认内容页时保留人工处理过的前台浏览器', async () => {
+  const session = new UnipusWindow({}, false, launch);
+  await session.start({cookies:[],origins:[]});
+  const page = await session.context!.newPage();
+  await page.goto(origin + '/course/#/reading');
+  const old = session.browser!;
+  await expect(session.switchMode(true, new AbortController().signal, undefined, async () => {
+    throw new Error('fixture-auth-required');
+  })).rejects.toThrow('fixture-auth-required');
+  expect(session.browser).toBe(old);
+  expect(session.background).toBe(false);
+  expect(page.isClosed()).toBe(false);
+  expect(browsers.at(-1)?.isConnected()).toBe(false);
 });

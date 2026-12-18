@@ -4,16 +4,16 @@
 <p align="center">课程任务管理、个人日程与截止提醒。macOS 14+ / Windows 10+ x64。</p>
 <p align="center">
   <a href="https://github.com/BeifengFlying/CourseWatch/actions/workflows/ci.yml"><img src="https://img.shields.io/badge/CI-GitHub%20Actions-2088FF?logo=githubactions&amp;logoColor=white" alt="CI：GitHub Actions"></a>
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-0.2.37%20beta-orange" alt="版本：0.2.37 测试版"></a>
-  <a href="https://github.com/BeifengFlying/CourseWatch/releases" title="公开版本软件包累计下载次数，不含校验文件；每 15 分钟调度更新，调度与缓存可能延迟"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FBeifengFlying%2FCourseWatch%2Fcodex%2Fdownload-stats%2Fdownloads.json&amp;cacheSeconds=300" alt="软件包累计下载次数"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0%20%2B%20Terms-green" alt="许可：Apache-2.0 与项目补充约定"></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-0.3.0%20beta-orange" alt="版本：0.3.0 测试版"></a>
+  <a href="https://github.com/BeifengFlying/CourseWatch/releases"><img src="https://img.shields.io/github/downloads/BeifengFlying/CourseWatch/total" alt="发布附件累计下载次数"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--only-blue" alt="许可: GPL-3.0-only"></a>
   <a href="package.json"><img src="https://img.shields.io/badge/Node.js-24-339933" alt="Node.js 24"></a>
   <a href="#安装"><img src="https://img.shields.io/badge/platform-macOS%2014%2B-blue" alt="平台：macOS 14 及以上"></a>
   <a href="docs/guides/WINDOWS.md"><img src="https://img.shields.io/badge/platform-Windows%2010%2B%20x64-blue" alt="平台：Windows 10+ x64，待实机验收"></a>
 </p>
 <p align="center"><a href="#安装">安装</a> · <a href="#功能与演示">功能演示</a> · <a href="#平台适配">平台适配</a> · <a href="#技术栈">技术栈</a> · <a href="#mac-性能与能耗实测">性能与能耗</a> · <a href="docs/guides/BUILD_HISTORY.md">更新记录</a></p>
 
-**仅限非商业使用，禁止商用。** 适用范围、版本及再分发要求见[项目补充协议第八部分](TERMS.md#八禁止商用与再分发)。
+CourseWatch 原创内容（含历史版本）采用 [GPL-3.0-only](LICENSE)。允许商业使用；再分发须遵守 GPLv3。见[历史版本授权声明](docs/legal/HISTORICAL_RELICENSING.md)。
 
 CourseWatch 是面向 macOS 与 Windows 的课程任务管理工具，集中展示多个教学平台的作业、考试及截止时间。应用在本机定期同步所选课程，记录新任务与时间变化，并按配置发送提醒。个人日程可独立使用，无需绑定课程账号。
 
@@ -23,17 +23,17 @@ macOS 关闭主窗口后继续在菜单栏运行；Windows 可选择隐藏到系
 
 ## 安装
 
-当前版本：**0.2.37（测试版）**。可从 [GitHub Releases](https://github.com/BeifengFlying/CourseWatch/releases/tag/v0.2.37) 下载对应安装包。安装包不附带浏览器或文档展示图：
+源码版本：**0.3.0**。[更新记录](CHANGELOG.md)列出性能实测和修复内容。已发布的安装包以 GitHub Releases 为准。
 
 | 系统 | 下载 |
 | --- | --- |
-| macOS 14+ · Apple Silicon（M 系列） | [CourseWatch-0.2.37-mac-arm64.dmg](https://github.com/BeifengFlying/CourseWatch/releases/download/v0.2.37/CourseWatch-0.2.37-mac-arm64.dmg) |
-| macOS 14+ · Intel | [CourseWatch-0.2.37-mac-x64.dmg](https://github.com/BeifengFlying/CourseWatch/releases/download/v0.2.37/CourseWatch-0.2.37-mac-x64.dmg) |
-| Windows 10+ · x64 | [安装程序](https://github.com/BeifengFlying/CourseWatch/releases/download/v0.2.37/CourseWatch-0.2.37-win-x64-setup.exe) · [便携 ZIP](https://github.com/BeifengFlying/CourseWatch/releases/download/v0.2.37/CourseWatch-0.2.37-win-x64.zip) |
+| macOS 14+ · Apple Silicon（M 系列） | [查看已发布版本](https://github.com/BeifengFlying/CourseWatch/releases) |
+| macOS 14+ · Intel | [查看已发布版本](https://github.com/BeifengFlying/CourseWatch/releases) |
+| Windows 10+ · x64 | |
 
 Windows 最低版本为 Windows 10 2004（内部版本 19041），建议使用 22H2 或更新版本。安装程序包含缺少 WebView2 时使用的微软在线引导程序；便携 ZIP 解压后运行 `CourseWatch.exe`。0.2.37 已通过 388 项测试、类型检查及协议弹窗 100%／150% 缩放各 141 项检查；Windows 修复协议末行可见后仍无法同意的问题。Windows 10、完整安装／升级／卸载及真实通知仍待实测，范围见 [Windows 0.2.37 验证](docs/verification/WINDOWS-0.2.37.md)。
 
-首次打开且尚无当前修订确认记录时，应用显示《用户协议》全文、完全免费声明、项目源码地址及付费渠道退款举报提示；点击“同意并继续”后才启动后台。选择“退出软件”不保存确认记录，同一修订已确认后重启不重复弹出。0.2.37 更新协议确认修订，旧版确认需重新完成；正文滚动到底后才可点击同意。
+0.3.0 更新了 GPL-3.0-only 许可说明。首次启动时，滚动至协议底部并点击“同意并继续”后启动后台。退出不记录确认，同一修订确认后不重复提示。
 
 macOS 安装：打开 DMG，将 CourseWatch 拖入 Applications。升级前应从菜单栏退出应用，再替换旧版本；升级沿用原数据目录，建议提前备份重要数据。安装仍由使用者执行，历史安装包及校验文件按各自记录保留。
 
@@ -44,7 +44,7 @@ macOS 安装：打开 DMG，将 CourseWatch 拖入 Applications。升级前应�
 每个安装包附有同名 `.sha256` 文件，可执行以下命令核对：
 
 ```sh
-shasum -a 256 CourseWatch-0.2.37-mac-arm64.dmg
+shasum -a 256 CourseWatch-0.3.0-mac-arm64.dmg
 ```
 
 macOS 包使用临时签名，尚未通过 Apple 公证。Intel 包已完成架构与 Rosetta 运行检查，Intel Mac 实机界面尚待验证。测试版的平台覆盖和提醒仍可能有遗漏，作业与考试请同时核对学校、教师和平台通知。详细说明见[测试版限制](DISCLAIMER.md)。
@@ -86,7 +86,7 @@ macOS 包使用临时签名，尚未通过 Apple 公证。Intel 包已完成架�
 
 同一题连续两次空答案后，会将题干及选项发送到必应检索，再交给模型第三次作答；第三次仍为空时将题目、原始回复及搜索结果保存在本机 `study-model-logs/`，退出后不自动删除。接收方、费用及清理方式见[隐私说明](PRIVACY.md)。
 
-U校园默认使用无界面浏览器，每 5 分钟保活，普通超时提示自动处理。选择“打开运行窗口”后暂停任务并切换至可见浏览器，继续任务后恢复后台模式；暂停期间停止保活。模式切换会重新载入官网页面，手动输入内容需提前保存，身份验证由使用者本人完成。学时以平台记录为准。
+U校园默认使用无界面浏览器，每 1 分钟保活，普通超时提示自动处理。选择“打开运行窗口”后暂停任务并切换至可见浏览器，继续任务后恢复后台模式；暂停期间停止保活。模式切换会重新载入官网页面，手动输入内容需提前保存，身份验证由使用者本人完成。学时以平台记录为准。
 
 ![U校园：模拟教程、播放位置与章节目录](docs/screenshots/desktop-build31/study-unipus-light.png)
 
@@ -209,7 +209,7 @@ CPU 的 100% 表示一个逻辑核，RSS 合计可能重复统计共享页。表
 
 | 模块 | 技术 |
 | --- | --- |
-| 界面 | Vue 3、TypeScript 6、Vite 8、Lucide；扩展界面使用 Naive UI |
+| 界面 | Vue 3、TypeScript 6、Vite 8、Lucide |
 | 本地服务 | Node.js 24、Fastify 5、Zod 4 |
 | 数据存储 | SQLite、better-sqlite3 |
 | 平台读取与浏览器控制 | Playwright、Cheerio；使用本机 Chrome／Edge |
@@ -230,6 +230,8 @@ npm ci
 npm run browser:install       # 仅供开发测试，不进入安装包
 npm run typecheck
 npm test -- --maxWorkers=2
+python3 -m venv .cache/dmg-env
+.cache/dmg-env/bin/pip install -r scripts/dmg-requirements.txt
 npm run build:mac:all         # Apple Silicon + Intel
 ```
 
@@ -264,4 +266,4 @@ npm run build:win
 
 问题反馈请提交至 [Issues](https://github.com/BeifengFlying/CourseWatch/issues)，注明版本与构建号、操作系统、教学平台及复现步骤。涉及页面差异时请附脱敏截图。账号、Cookie、数据库及浏览器资料不得公开上传，日志应检查并脱敏后提交。
 
-本项目基于 [Apache-2.0](LICENSE) 及[项目协议](TERMS.md)发行。`LICENSE` 保留标准原文，新增项目约定统一写入 TERMS；禁止商用、免费分发及实验用途约定见项目协议第六、八部分。项目补充约定不是 Apache-2.0 自带条款，不能单方面撤回既有有效授权。当前测试版免费，不接受广告合作或捐赠。第三方代码、平台名称和图标来源见[第三方声明](THIRD_PARTY_NOTICES.md)，依赖许可未决项见[许可核查记录](docs/legal/RELEASE_LICENSE_REVIEW.md)。
+CourseWatch 原创内容（含历史版本）采用 [GPL-3.0-only](LICENSE)。允许商业使用；再分发须遵守 GPLv3。见[历史版本授权声明](docs/legal/HISTORICAL_RELICENSING.md)。 既有授权及[第三方许可](THIRD_PARTY_NOTICES.md)继续有效。

@@ -38,7 +38,9 @@ try{
  assert.equal(await page.locator('.course-progress-head button').innerText(),'查询全部课程进度');
  await rows.first().getByRole('button').evaluate(n=>{for(let i=0;i<20;i++)n.dispatchEvent(new MouseEvent('click',{bubbles:true}));});assert.equal(reads.length,1);
  for(const width of [1060,820,390,320])for(const theme of ['light','dark']){
-  await page.setViewportSize({width,height:720});await page.emulateMedia({colorScheme:theme});await rows.first().scrollIntoViewIfNeeded();
+  await page.setViewportSize({width,height:720});await page.emulateMedia({colorScheme:theme});
+  await page.waitForFunction(mode => document.documentElement.dataset.appearance === mode, theme);
+  await rows.first().scrollIntoViewIfNeeded();
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.ok(await page.locator('.course-progress').evaluate(n=>n.scrollWidth<=n.clientWidth));
   await page.screenshot({path:`docs/screenshots/course-query-single-${width}-${theme}.png`});
  }
@@ -48,6 +50,8 @@ try{
  assert.equal(await rows.first().locator('li .study-complete-icon').count(),1);
  for(const width of [1060,320])for(const theme of ['light','dark']){
   await page.setViewportSize({width,height:720});await page.emulateMedia({colorScheme:theme});
+  // Chromium dispatches the matchMedia change after emulateMedia can resolve.
+  await page.waitForFunction(mode => document.documentElement.dataset.appearance === mode, theme);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   assert.equal(await rows.first().locator('.study-complete-icon').evaluate(el=>getComputedStyle(el).color),theme==='dark'?'rgb(112, 213, 139)':'rgb(35, 122, 59)');
  }

@@ -209,11 +209,11 @@ export class Adapters {
                   return result;
                 })()
               : await (await import("./chaoxing.js")).collectChaoxing(read, p.accountId, p.selectedCourseKeys);
-          if (!["auth_required", "verification_required"].includes(result.outcome)) {
-            const updated = await http.storageState();
-            if (p.id === 'unipus') await saveUnipusSession(this.vault,state,updated);
-            else await this.vault.save(p.id,updated);
-          }
+          // The scan's default HTTP snapshot omits IndexedDB. U校园 saves
+          // refreshed state from the official browser above; a read-only scan
+          // must not replace that full snapshot.
+          if (p.id !== 'unipus' && !["auth_required", "verification_required"].includes(result.outcome))
+            await this.vault.save(p.id, await http.storageState());
           return result;
         } finally { await http.dispose(); }
       }

@@ -35,6 +35,40 @@ it('所选教程详情还须点击官方继续学习，支持新窗口及内容 
   expect(opened.frames().some(f=>f.url().startsWith('https://ucontent.unipus.cn/'))).toBe(true);
  } finally { await context.close(); }
 });
+it('详情页和内容页分别计时，等待正文时不重复点击入口', async () => {
+  const page = await browser.newPage();
+  try {
+    await page.route('**/*', route => route.fulfill({ contentType: 'text/html; charset=utf-8',
+      body: new URL(route.request().url()).hostname === 'ucontent.unipus.cn'
+        ? '<article class="reading-content">教程内容</article>'
+        : `<div id="loading" class="ant-spin-spinning">加载中</div>
+           <section hidden><h1>模拟教程</h1><button>继续学习</button></section>
+           <script>
+             setTimeout(() => { loading.remove(); document.querySelector('section').hidden = false; }, 900);
+             document.querySelector('button').onclick = () => {
+               document.body.dataset.clicks = String(Number(document.body.dataset.clicks || 0) + 1);
+               setTimeout(() => {
+                 const frame = document.createElement('iframe');
+                 frame.src = 'https://ucontent.unipus.cn/course/reading';
+                 document.body.append(frame);
+               }, 1050);
+             };
+           </script>` }));
+    await page.goto('https://uai.unipus.cn/app/cmgt/resource-detail/slow');
+    expect(await openUnipusStudy(page, '模拟教程', 1700)).toBe(page);
+    expect(await page.locator('body').getAttribute('data-clicks')).toBe('1');
+  } finally { await page.close(); }
+});
+
+it('详情页仍在加载时提示加载超时，不误报缺少入口', async () => {
+  const page = await browser.newPage();
+  try {
+    await page.route('**/*', route => route.fulfill({ contentType: 'text/html', body: '<div class="ant-spin-spinning">Loading</div>' }));
+    await page.goto('https://uai.unipus.cn/app/cmgt/resource-detail/stalled');
+    await expect(openUnipusStudy(page, '模拟教程', 450)).rejects.toThrow('详情页加载超时');
+  } finally { await page.close(); }
+});
+
 it('教程名称无法确认不点击学习入口', async () => {
  const page = await browser.newPage();
  try {

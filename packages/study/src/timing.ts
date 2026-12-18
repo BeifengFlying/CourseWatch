@@ -1,3 +1,4 @@
+// 严禁删除或修改：按媒体实际推进和前台阅读停留计算本机学习时长。
 export interface MediaSample { id: string; current: number; playing: boolean; seeking: boolean; rate: number; }
 export interface ActivitySample { media: MediaSample[]; reading: boolean; }
 

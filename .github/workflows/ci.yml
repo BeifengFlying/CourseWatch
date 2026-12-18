@@ -29,6 +29,10 @@ jobs:
           if [ ! -x "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" ]; then
             brew install --cask google-chrome
           fi
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python3 -m venv .cache/dmg-env && .cache/dmg-env/bin/pip install -r scripts/dmg-requirements.txt
       - run: npm run build:mac -- --arch=${{ matrix.arch }}
       - uses: actions/upload-artifact@v4
         with:

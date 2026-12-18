@@ -8,7 +8,7 @@ import { releasePage } from '../packages/contracts/src/updates.js';
 it('更新接口需要配对和来源校验，状态查询不联网，关闭自动检查后可手动检查并持久保存', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'cw-update-api-'));
   const request = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify([
-    { tag_name: 'v0.2.99', html_url: releasePage('0.2.99'), body: '模拟更新', draft: false, prerelease: true },
+    { tag_name: 'v0.3.99', html_url: releasePage('0.3.99'), body: '模拟更新', draft: false, prerelease: true },
   ])));
   const server = await createServer({ dir, test: true, updateRequest: request });
   const base = { host: '127.0.0.1:17321' };
@@ -20,7 +20,7 @@ it('更新接口需要配对和来源校验，状态查询不联网，关闭自�
     expect((await server.app.inject({ url: '/api/updates', headers })).json()).toMatchObject({ state: 'idle', currentVersion: APP_VERSION });
     expect(request).not.toHaveBeenCalled();
     expect((await server.app.inject({ method: 'PATCH', url: '/api/updates/settings', headers, payload: { automatic: false } })).json().automatic).toBe(false);
-    expect((await server.app.inject({ method: 'POST', url: '/api/updates/check', headers })).json()).toMatchObject({ state: 'available', automatic: false, latest: { version: '0.2.99' } });
+    expect((await server.app.inject({ method: 'POST', url: '/api/updates/check', headers })).json()).toMatchObject({ state: 'available', automatic: false, latest: { version: '0.3.99' } });
     const health = await server.app.inject({ url: '/api/health', headers });
     expect(health.json().updates).toMatchObject({ state: 'available', automatic: false });
     expect(request).toHaveBeenCalledTimes(1);

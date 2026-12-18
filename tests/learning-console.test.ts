@@ -1,12 +1,43 @@
-import { beforeAll, afterAll, it, expect } from 'vitest';
-import { chromium, type Browser } from 'playwright';
+import { beforeAll, afterAll, it, expect, vi } from 'vitest';
+import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
 import { readCourseCatalog } from '../packages/study/src/catalog.js';
-import { inspectKeptPage } from '../packages/study/src/keep-open.js';
-import { StudyStart } from '../packages/contracts/src/study.js';
+import { inspectKeptPage, keepPageOpen } from '../packages/study/src/keep-open.js';
+import { initialStudyStatus, StudyStart } from '../packages/contracts/src/study.js';
 import { readUnipusProgress, playUnipusMedia } from '../packages/study/src/unipus-page.js';
 let browser:Browser;
 beforeAll(async()=>{browser=await chromium.launch({channel:'chromium',headless:true});});
 afterAll(async()=>{await browser.close();});
+it('保活在浏览器切换期间短暂无页面时保留任务，页面持续缺失超过宽限时间才退出', async () => {
+ vi.useFakeTimers();
+ try {
+  const connected = vi.fn(() => true), closed = vi.fn(() => false);
+  let pages: Page[] = [];
+  const context = { pages: () => pages, browser: () => ({ isConnected: connected }) } as unknown as BrowserContext;
+  const status = { ...initialStudyStatus(), phase: 'paused' as const };
+  const send = vi.fn();
+  let resolved = false;
+  const run = keepPageOpen(context, 'unipus', status, send, () => false).then(() => { resolved = true; });
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(resolved).toBe(false);
+  expect(status.message).toBe('未找到学习页面，正在等待页面恢复');
+  const sentWhileMissing = send.mock.calls.length;
+  pages = [{ isClosed: closed, url: () => 'https://ucontent.unipus.cn/course/#/reading' } as unknown as Page];
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(closed).toHaveBeenCalled();
+  expect(send.mock.calls.length).toBe(sentWhileMissing);
+  expect(resolved).toBe(false);
+  pages = [];
+  await vi.advanceTimersByTimeAsync(6000);
+  expect(connected).toHaveBeenCalled();
+  expect(send.mock.calls.length).toBeGreaterThan(sentWhileMissing);
+  expect(status.message).toBe('未找到学习页面，正在等待页面恢复');
+  expect(resolved).toBe(false);
+  await vi.advanceTimersByTimeAsync(130000);
+  await run;
+  expect(status.message).toBe('学习页面已关闭，保活结束');
+  expect(resolved).toBe(true);
+ } finally { vi.useRealTimers(); }
+});
 it('读取校内课程中每本教程的任务数、百分比和班级，互不合并',async()=>{
  const page=await browser.newPage();await page.route('**/*',r=>r.fulfill({contentType:'text/html; charset=utf-8',body:`<section><p>课程名称：模拟大学英语3（B）</p><p>班级名称：模拟B6班</p><p>计分周期：2026/09/11—2027/03/11</p><div><h3>模拟读写教程2</h3><p>已学任务：0/276</p><p>学习进度：0%</p></div><div><h3>模拟视听说教程2</h3><p>已学任务：12/270</p><p>学习进度：4.5%</p></div></section>`}));
  try{await page.goto('https://uai.unipus.cn/home');

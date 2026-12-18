@@ -8,7 +8,7 @@ import { Vault } from "../../../packages/adapters/src/vault.js";
 import { CourseCatalogManager } from "../../../packages/study/src/catalog-manager.js";
 import { Settings, type CourseRecord } from "../../../packages/contracts/src/index.js";
 import { StudyManager } from "../../../packages/study/src/manager.js";
-import { StudyConfig, StudyConfigInput, StudyStart, STUDY_ACCEPTANCE_TEXT, type CourseLearningProgress, type StudyPosition, type StudyProgress, studyNoticeVersion, studyPlatformNames, type StudyPlatform } from "../../../packages/contracts/src/study.js";
+import { StudyConfig, StudyConfigInput, StudyStart, STUDY_ACCEPTANCE_TEXT, type CourseLearningProgress, type OfficialStudyDuration, type OfficialStudyDurationResult, type StudyPosition, type StudyProgress, studyNoticeVersion, studyPlatformNames, type StudyPlatform } from "../../../packages/contracts/src/study.js";
 import type { DiagnosticLog } from '../../../packages/core/src/diagnostics.js';
 import { inspectModelService } from '../../../packages/study/src/model-service.js';
 import { ModelEndpoint } from '../../../packages/contracts/src/study.js';
@@ -16,7 +16,7 @@ export function registerStudyRoutes(app: FastifyInstance, store: Store, dir: str
   const mergeTasks = (fresh: NonNullable<StudyProgress['tasks']>, previous: NonNullable<StudyProgress['tasks']>) => fresh.map(task=>({...task,complete:task.complete ?? previous.find(old=>(old.tabId || old.id)===(task.tabId || task.id) && old.kind===task.kind)?.complete ?? null}));
   const remember = (platform: StudyPlatform) => (courseKey: string, progress: StudyProgress) => {
     const course = courses().find(c => c.platform === platform && c.key === courseKey && c.status === 'enabled');
-    if (!course || !progress.chapterId) return;
+    if (!course || !progress.chapterId) return false;
     const key = `studyPosition:${course.id}`, old = store.get<StudyPosition | null>(key, null);
     if (progress.tasks?.length) {
       const taskKey = `studyTasks:${course.id}:${progress.chapterId}`;
@@ -31,7 +31,10 @@ export function registerStudyRoutes(app: FastifyInstance, store: Store, dir: str
   const managers = { chaoxing: new StudyManager("chaoxing", diagnostics, notify, remember('chaoxing'), browser), unipus: new StudyManager("unipus", diagnostics, notify, remember('unipus'), browser) };
   const vault = new Vault(dir);
   const catalog = new CourseCatalogManager(diagnostics, browser);
+  const officialCatalog = new CourseCatalogManager(diagnostics, browser);
+  const officialReads = new Map<string, { checkedAt: number; result?: OfficialStudyDurationResult; pending?: Promise<OfficialStudyDurationResult> }>();
   app.addHook("onClose", () => catalog.stop());
+  app.addHook("onClose", () => officialCatalog.stop());
   for (const platform of ["chaoxing", "unipus"] as const) {
   const manager = managers[platform];
   const version = studyNoticeVersion(platform), name = studyPlatformNames[platform];
@@ -94,15 +97,49 @@ export function registerStudyRoutes(app: FastifyInstance, store: Store, dir: str
     await manager.stop(); store.set(configKey, { ...config(), enabled: false }); return view();
   });
   const available = () => courses().filter(c => c.platform === platform && c.status === "enabled");
+  if (platform === 'unipus') app.get(`${path}/official-duration`, async (req, reply) => {
+    const { courseId } = z.object({ courseId: z.string().min(1).max(100) }).strict().parse(req.query);
+    const course = available().find(c => c.id === courseId && c.key.startsWith('resource:'));
+    if (!course) return reply.code(400).send({ error: '课程未选择或已移除' });
+    const key = `unipusOfficialDuration:${course.accountId}:${course.id}`;
+    const old = store.get<OfficialStudyDuration | null>(key, null);
+    const fallback = (error: string) => ({ reading: old, stale: true, error });
+    reply.header('Cache-Control', 'no-store');
+    if (loginActive()) return fallback('平台登录窗口打开期间暂停读取官网学时');
+    if (!existsSync(join(dir, 'unipus.encrypted'))) return fallback('本机未保存 U校园登录，请在平台设置中登录');
+    const saved = officialReads.get(key);
+    if (saved?.pending) return saved.pending;
+    if (saved?.result && Date.now() - saved.checkedAt < 55000) return saved.result;
+    if (officialCatalog.active) return fallback('正在读取另一门课程的官网学时');
+    const entry: NonNullable<typeof saved> = { checkedAt: 0 };
+    officialReads.set(key, entry);
+    entry.pending = (async (): Promise<OfficialStudyDurationResult> => {
+      try {
+        const { officialDuration } = await officialCatalog.read(dir, 'unipus', [course], true);
+        if (!officialDuration || !Number.isSafeInteger(officialDuration.seconds) || officialDuration.seconds < 0 || !Number.isSafeInteger(officialDuration.observedAt) || officialDuration.observedAt <= 0)
+          return fallback('官网未显示可核对的必修学习时长');
+        store.set(key, officialDuration);
+        return { reading: officialDuration, stale: false };
+      } catch (error) { return fallback((error as Error).message); }
+    })();
+    const result = await entry.pending;
+    entry.result = result; entry.checkedAt = Date.now(); entry.pending = undefined;
+    return result;
+  });
   const statusView = (status=manager.status()) => {
+    if (!status.progress?.courseKey) return status;
     const course=available().find(c=>c.key===status.progress?.courseKey);
-    if (!course || !status.progress) return status;
+    if (!course) return status;
     return {...status,progress:{...status.progress,chapters:status.progress.chapters.map(chapter=>{
       const saved=chapter.id ? store.get<{tasks?:StudyProgress['tasks']}>(`studyTasks:${course.id}:${chapter.id}`,{}).tasks : undefined;
       return {...chapter,tasks:chapter.id===status.progress?.chapterId && chapter.tasks?.length ? mergeTasks(chapter.tasks,saved || []) : saved || chapter.tasks};
     })}};
   };
-  const catalogView = () => ({ items: store.get<CourseLearningProgress[]>(`courseProgress:${platform}`, []).filter(c => available().some(a => a.id === c.courseId)) });
+  const catalogView = () => {
+    const enabled = new Set(available().map(course => course.id));
+    const items = store.get<CourseLearningProgress[]>(`courseProgress:${platform}`, []);
+    return { items: items.filter(item => enabled.has(item.courseId)) };
+  };
   app.get(`${path}/catalog`, () => catalogView());
   app.get(`${path}/position`, (req, reply) => {
     const {courseId} = z.object({courseId:z.string().min(1).max(100)}).parse(req.query);
@@ -125,6 +162,7 @@ export function registerStudyRoutes(app: FastifyInstance, store: Store, dir: str
         const key=`studyTasks:${item.courseId}:${chapter.id}`, previous=store.get<{tasks?:StudyProgress['tasks']}>(key,{}).tasks || [];
         chapter.tasks=mergeTasks(chapter.tasks,previous);
         store.set(key,{tasks:chapter.tasks,observedAt:item.observedAt});
+        manager.invalidatePosition();
       }
       const old = catalogView().items;
       const items = [...new Map([...old, ...result.items.filter(c => currentIds.has(c.courseId) && requestedIds.has(c.courseId))].map(c => [c.courseId, c])).values()];

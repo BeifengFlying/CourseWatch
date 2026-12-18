@@ -1,4 +1,4 @@
-// 严禁删除：用户要求保留学习通视频选择弹题穷举、反馈确认及取消保护。
+// 严禁删除或修改：用户要求保留学习通视频选择弹题穷举、反馈确认及取消保护。
 // 受 study-protection.json 和 verify-study-protection.mjs 校验；修改须同步保护清单和行为测试。
 import type { Page } from 'playwright';
 import { officialStudyFrame, studyPageKind } from '../../contracts/src/study.js';

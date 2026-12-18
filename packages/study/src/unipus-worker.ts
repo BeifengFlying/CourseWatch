@@ -1,26 +1,29 @@
+// 严禁删除或修改：U校园保活、播放、答题及人工验证保护的自动化学习主循环。
 import { unipusBrowserState, trackUnipusSession } from "./unipus-session.js";
 import { skipCompletedChapter } from "./completed-chapter.js";
 import { type Browser, type Page } from "playwright";
 import { createHash } from "node:crypto";
 import { Vault } from "../../adapters/src/vault.js";
 import { browserLaunchOptions } from "../../adapters/src/browser.js";
-import { initialStudyStatus, StudyConfig, UNIPUS_STUDY_NOTICE_VERSION, type StudyAnswer } from "../../contracts/src/study.js";
+import { initialStudyStatus, StudyConfig, UNIPUS_STUDY_NOTICE_VERSION, unipusPageKind, type StudyAnswer } from "../../contracts/src/study.js";
 import { openCourse } from "./launch.js";
+import { unipusContentReady, unipusPasswordForm } from "./unipus-launch.js";
 import { showStudyWindow } from "./window.js";
 import { UnipusWindow } from "./unipus-window.js";
 import { watchStudyBrowser, reportStudyFailure } from "./diagnostics.js";
 import { readStudyNavigation, switchStudyItem, jumpToStudyChapter } from "./navigation.js";
-let navigating = false;
+let navigating = false, resuming = false;
 const skippedChecks = new Set<string>();
 let iterationDone: Promise<void> | undefined;
-import { studyFailureMessage, type StudyFailureStage } from "./errors.js";
+import { StudyError, UnipusLoginRequired, studyFailureMessage, type StudyFailureStage } from "./errors.js";
 let startupStage: StudyFailureStage = "settings";
 import { keepUnipusActive, releaseUnipusActivity } from "./unipus-activity.js";
-import { keepPageOpen } from "./keep-open.js";
+import { inspectKeptPage, keepPageOpen } from "./keep-open.js";
 import { answerWithSkills, StudySkills } from "./skills.js";
 import { readStudyChapters } from './chapter-directory.js';
 import { skipStudyCheck } from "./skip-check.js";
 import { StudyTiming } from "./timing.js";
+import { modelUpdate } from "./model-delta.js";
 import { unipusFrames, unipusQuestionMode, readUnipusQuestions, pauseUnipusMedia, playUnipusMedia, applyUnipusAnswers, submitUnipusPractice, nextUnipusItem, readUnipusProgress } from "./unipus-page.js";
 let sessionTracker: ReturnType<typeof trackUnipusSession> | undefined;
 let windowSession: UnipusWindow | undefined, backgroundRun = false, switchingWindow = false, sessionDir = '';
@@ -35,19 +38,40 @@ const currentPage = () => browser?.contexts()[0]?.pages().filter(p => !p.isClose
 async function pauseAll() { for (const c of browser?.contexts() || []) for (const p of c.pages()) { await releaseUnipusActivity(p); await pauseUnipusMedia(p); } }
 async function pause(message: string) { paused = true; pending.abort(); timing.reset(); status.phase = "paused"; log(message); await pauseAll(); }
 async function stop() { stopping = true; controlRevision++; pending.abort(); windowChange.abort(); timing.reset(); await sessionTracker?.stop().catch(() => {}); await browser?.close().catch(() => {}); process.exit(0); }
+async function verifyResumePage(page: Page, signal?: AbortSignal) {
+  const deadline = performance.now() + 6000;
+  do {
+    signal?.throwIfAborted();
+    if (page.isClosed()) throw new StudyError('运行窗口已关闭，课程内容页未恢复');
+    const kinds = page.frames().map(frame => unipusPageKind(frame.url()));
+    if (kinds.includes('exam') || await unipusPasswordForm(page) || (!kinds.includes('login') && await unipusContentReady(page))) {
+      signal?.throwIfAborted();
+      await inspectKeptPage(page, 'unipus', status.operation === 'keep-open');
+      return;
+    }
+    if (performance.now() < deadline) await new Promise(resolve => setTimeout(resolve, 250));
+  } while (performance.now() < deadline);
+  signal?.throwIfAborted();
+  await inspectKeptPage(page, 'unipus', status.operation === 'keep-open');
+}
 async function switchWindow(background: boolean) {
-  if (!windowSession || switchingWindow || navigating || status.phase === 'starting' || stopping) throw new Error('正在启动、停止或切换页面，请稍后重试');
+  if (!windowSession?.context || switchingWindow || navigating || status.phase === 'starting' || stopping) throw new StudyError('正在启动、停止或切换页面，请稍后重试');
   switchingWindow = true; windowChange = new AbortController();
+  const revision = controlRevision;
+  const oldContext = windowSession.context;
+  const failureStage = background ? 'return-to-background' : 'open-window';
   try {
     await pause(background ? '正在转回后台运行' : '已暂停自动操作，正在打开官网页面');
     await iterationDone;
     windowChange.signal.throwIfAborted();
-    await sessionTracker?.stop();
-    const oldContext = windowSession.context;
     // Compare a refresh in the replacement page with the last saved session,
     // rather than treating the newly refreshed token as the original baseline.
-    const sessionBaseline = await oldContext!.storageState({indexedDB:true});
-    try { await windowSession.switchMode(background, windowChange.signal); }
+    const sessionBaseline = await oldContext.storageState({indexedDB:true});
+    windowChange.signal.throwIfAborted();
+    try {
+      await sessionTracker?.stop().catch(error => reportStudyFailure(error, 'save-window-session'));
+      await windowSession.switchMode(background, windowChange.signal, sessionBaseline, background ? page => verifyResumePage(page, windowChange.signal) : undefined);
+    }
     finally {
       browser = windowSession.browser;
       if (!stopping && windowSession.context) {
@@ -57,7 +81,17 @@ async function switchWindow(background: boolean) {
     }
     windowChange.signal.throwIfAborted();
     await pauseAll();
+    windowChange.signal.throwIfAborted();
     log(background ? '已转回后台页面' : '已打开官网页面，自动操作保持暂停；继续后转回后台运行');
+  } catch (error) {
+    if (stopping || revision !== controlRevision) throw new StudyError('窗口切换已取消');
+    const issue = error instanceof StudyError ? error.message : background
+      ? '未能转回后台，任务保持暂停'
+      : '未能打开运行窗口，任务保持暂停';
+    if (error instanceof UnipusLoginRequired) status.loginRequired = error.scope;
+    log(issue);
+    void reportStudyFailure(error, failureStage);
+    throw new StudyError(issue, {cause:error});
   } finally { switchingWindow = false; }
 }
 async function decorateProgress(progress: typeof status.progress, page: Page) {
@@ -72,17 +106,21 @@ process.on("disconnect", () => void stop());
 process.on("message", async (message: any) => {
   if (message.action === "show") {
     try {
-      if (switchingWindow) throw new Error('正在切换窗口');
+      if (status.phase === 'starting' || !browser) throw new StudyError('U校园课程正在加载，请等待启动完成后打开运行窗口');
+      if (resuming || switchingWindow || stopping) throw new StudyError('正在切换或关闭运行窗口，请稍后重试');
       controlRevision++;
       if (windowSession?.background) await switchWindow(false);
-      await showStudyWindow(browser); process.send?.({ windowRequest: message.requestId });
+      else await showStudyWindow(browser);
+      process.send?.({ windowRequest: message.requestId });
+    } catch (error) {
+      if (!(error instanceof StudyError)) void reportStudyFailure(error, 'focus-window');
+      process.send?.({ windowRequest: message.requestId, error: error instanceof StudyError ? error.message : '未能将运行窗口切到前台，请检查浏览器窗口' });
     }
-    catch { process.send?.({ windowRequest: message.requestId, error: "无法打开运行窗口，任务保持暂停；请稍后重试或停止后重新开始" }); }
     return;
   }
   if (message.action === "previous" || message.action === "next" || message.action === "chapter") {
     const page=browser?.contexts()[0]?.pages().filter(p=>!p.isClosed()).at(-1);
-    if (!page || navigating || switchingWindow || status.operation === "keep-open") { process.send?.({navigationRequest:message.requestId,error:"当前不能切换章节"}); return; }
+    if (!page || navigating || resuming || switchingWindow || status.loginRequired || status.operation === "keep-open") { process.send?.({navigationRequest:message.requestId,error:"当前不能切换章节"}); return; }
     controlRevision++;navigating=true;const wasPaused=paused;paused=true;pending.abort();
     try {
       let waitTimer: ReturnType<typeof setTimeout> | undefined;
@@ -112,18 +150,36 @@ process.on("message", async (message: any) => {
   if (message.action === "stop") return void stop();
   if (message.action === "pause") { controlRevision++; windowChange.abort(); return void pause("已暂停，浏览器保留供手动处理"); }
   if (message.action === "resume" && browser) {
-    if (switchingWindow || navigating || stopping) { send(); return; }
+    if (resuming || switchingWindow || navigating || stopping || status.phase !== 'paused') { send(); return; }
+    resuming = true;
     const revision = ++controlRevision;
+    const resumeController = new AbortController();
+    windowChange = resumeController;
     try {
+      const page = currentPage();
+      if (!page) throw new StudyError('当前没有可继续的课程页面');
+      await verifyResumePage(page, resumeController.signal);
+      if (stopping || revision !== controlRevision) return;
+      // Persist the browser's own authenticated state while the verified
+      // foreground document is still open, before replacing its context.
+      if (status.loginRequired) await sessionTracker?.flush().catch(error => reportStudyFailure(error, 'save-window-session'));
+      if (stopping || revision !== controlRevision) return;
+      delete status.loginRequired;
       if (backgroundRun && !windowSession?.background) await switchWindow(true);
       if (stopping || revision !== controlRevision) return;
       for (const context of browser.contexts()) for (const page of context.pages()) for (const frame of page.frames()) { const allowed = frame.url().startsWith("https://ucontent.unipus.cn/"); if (allowed) await frame.locator("video,audio").evaluateAll(nodes => nodes.forEach(n => delete (n as HTMLElement).dataset.coursewatchPlayed)).catch(() => {}); }
       if (stopping || revision !== controlRevision) return;
       timing.reset(); pending = new AbortController(); paused = false; status.phase = "running"; log("继续检查当前 U校园页面");
-    } catch { if (!stopping) await pause('未能转回后台，自动操作保持暂停；请重试或停止后重新开始'); }
+    } catch (error) {
+      if (stopping || revision !== controlRevision) return;
+      if (error instanceof UnipusLoginRequired) status.loginRequired ??= error.scope;
+      const issue = error instanceof StudyError ? error.message : '课程内容页尚未恢复，任务保持暂停；请在运行窗口核对';
+      if (status.message !== issue) await pause(issue);
+    } finally { resuming = false; }
   }
   if (message.action === "start" && !starting) {
     starting = true;
+    status.phase = 'starting';
     void run(message).catch(async (error) => { await reportStudyFailure(error, startupStage, browser?.contexts()[0]?.pages().at(-1)); status.phase = "failed"; log(studyFailureMessage(error, startupStage)); await sessionTracker?.stop().catch(() => {}); await browser?.close().catch(() => {}); process.exit(1); });
   }
 });
@@ -144,19 +200,32 @@ async function run(message: any) {
   watchStudyBrowser(context);
   startupStage = "course";
   let launchIssue = "";
+  let loginRequired: typeof status.loginRequired;
   try { await openCourse(context, "unipus", message.options?.course, false, message.options?.chapterId ? {chapterId:message.options.chapterId} : message.options?.position); }
   catch (error) {
     await reportStudyFailure(error, startupStage, context.pages().at(-1));
     if (!context.pages().length) throw error;
     paused = true; launchIssue = studyFailureMessage(error, startupStage);
+    if (error instanceof UnipusLoginRequired) loginRequired = error.scope;
   }
-  await sessionTracker.flush().catch(() => {});
+  if (!launchIssue) await sessionTracker.flush().catch(() => {});
   startupStage = "running";
   status = { ...initialStudyStatus(), phase: launchIssue ? "paused" : "running", startedAt: Date.now(), operation: message.options?.operation || "play", courseName: message.options?.course?.name || "" };
+  if (loginRequired) status.loginRequired = loginRequired;
   log(launchIssue || (message.options?.course ? "已打开所选教程，正在读取当前学习页" : "请在官方窗口选择教程和学习页"));
   if (launchIssue) log(launchIssue);
   if (message.options?.operation === "keep-open") {
+    // 保活循环自己按退避重试页面不可用；启动阶段的普通超时不再把整轮保活停在暂停。
+    if (launchIssue) { paused = false; log(`${launchIssue}；保活检查会自动重试，页面可用后继续`); }
+    status.phase = "running";
+    status.message = "U校园自动保活中；实际学时以官网记录为准";
+    send();
     await keepPageOpen(() => windowSession!.context!, "unipus", status, send, () => stopping, () => pending.signal, work => { iterationDone = work; });
+    if (!stopping) {
+      const disconnected = !browser?.isConnected();
+      process.send?.({ diagnostic: { event: 'study-page-lost', stage: 'keep-open', reason: disconnected ? 'browser-disconnected' : 'no-open-page' } });
+      status.phase = "failed"; status.message = "U校园后台浏览器已关闭，保活已结束；请重新开始保活"; send();
+    }
     await stop(); return;
   }
   const skills = new StudySkills(message.dir, "unipus");
@@ -233,7 +302,9 @@ async function run(message: any) {
             status.modelActivity = {question:i + 1,total:questions.length,phase:'requesting',reasoning:'',answer:'',updatedAt:Date.now()}; send();
             const output = await answerWithSkills(config, message.key, question, signal, image, skills, log, fetch, update => {
               if (signal.aborted) return;
-              status.modelActivity = {question:i + 1,total:questions.length,phase:update.answer ? 'answering' : 'thinking',...update,updatedAt:Date.now()}; send();
+              status.timing = timing.snapshot(targetMinutes);
+              const modelDelta = modelUpdate(status, update);
+              process.send?.({ modelDelta });
             }, () => {
               if (status.requests >= config.questionLimit) throw new Error("已达到本轮模型请求上限，请停止后调整设置");
               status.requests++;
@@ -270,6 +341,7 @@ async function run(message: any) {
       if (stopping) break;
       if (status.modelActivity && status.modelActivity.phase !== "completed") status.modelActivity.phase = "interrupted";
       await reportStudyFailure(error, "running", page);
+      if (error instanceof UnipusLoginRequired) status.loginRequired = error.scope;
       if (!paused) await pause(error instanceof Error && !/fetch failed|TimeoutError|page\.|browser\.|locator\.|Target|AbortError/.test(error.message) ? error.message.slice(0, 250) : (config.answerExercises ? "页面操作或模型请求未完成，请检查官方窗口后继续" : "页面操作未完成，请检查官方窗口后继续"));
     } finally { finishIteration(); iterationDone = undefined; }
   }

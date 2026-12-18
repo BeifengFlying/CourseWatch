@@ -81,11 +81,78 @@ it('打开运行窗口使用当前 worker 并等待确认，窗口退出后拒�
  expect(manager.status().phase).toBe('starting');
  await manager.stop(); await expect(manager.showWindow()).rejects.toThrow('没有可打开');
 });
+it('U校园启动期间不会发送打开窗口指令，启动完成后可查看暂停的官网页面', async () => {
+ const manager = new StudyManager('unipus');
+ manager.start('/fixture', StudyConfig.parse({}), '', {operation:'keep-open',background:true,closeAfterMinutes:30});
+ const child = created.child;
+ try {
+  await expect(manager.showWindow()).rejects.toThrow('课程正在加载');
+  expect(child.send.mock.calls.map(([m]:any[]) => m.action)).toEqual(['start']);
+  expect(manager.status().phase).toBe('starting');
+  child.emit('message', {status:{...initialStudyStatus(),phase:'paused',message:'请在官网重新登录'}});
+  const showing = manager.showWindow();
+  const request = child.send.mock.calls.at(-1)[0];
+  expect(request.action).toBe('show');
+  child.emit('message', {windowRequest:request.requestId});
+  await expect(showing).resolves.toEqual({ok:true});
+  expect(manager.status().phase).toBe('paused');
+ } finally { await manager.stop(); }
+});
+it('U校园启动可跨过两分钟，但不会延后用户设定的关闭时间', async () => {
+  vi.useFakeTimers();
+  const manager = new StudyManager('unipus');
+  manager.start('/fixture', StudyConfig.parse({}), '', {operation:'keep-open',background:true,closeAfterMinutes:3});
+  const child = created.child;
+  await vi.advanceTimersByTimeAsync(125000);
+  expect(manager.status().phase).toBe('starting');
+  child.emit('message', {status:{...initialStudyStatus(), phase:'running'}});
+  await vi.advanceTimersByTimeAsync(55000);
+  expect(manager.status().phase).toBe('completed');
+  expect(child.kill).not.toHaveBeenCalled();
+  expect(vi.getTimerCount()).toBe(0);
+});
 it('即使暂停，定时关闭也会关闭页面，清理定时器并标记本轮结束',async()=>{
  vi.useFakeTimers();const manager=new StudyManager('unipus');manager.start('/fixture',StudyConfig.parse({}),'',{operation:'keep-open',background:true,closeAfterMinutes:1});
  created.child.emit('message',{status:{...initialStudyStatus(),phase:'paused',message:'验证待处理'}});
  expect(manager.status().closeAt).toBe(Date.now()+60000);expect(manager.status().heartbeatAt).toBe(Date.now());
  await vi.advanceTimersByTimeAsync(60000);expect(manager.active).toBe(false);expect(manager.status()).toMatchObject({phase:'completed',closeAt:null});expect(created.child.send).toHaveBeenCalledWith({action:'stop'},expect.any(Function));expect(vi.getTimerCount()).toBe(0);
+});
+it('U校园继续请求等待 worker 确认，认证尚未恢复时不显示运行中', async () => {
+ const manager = new StudyManager('unipus');
+ manager.start('/fixture', StudyConfig.parse({}), '', {operation:'keep-open',background:true,closeAfterMinutes:30});
+ const child = created.child;
+ try {
+  const state = initialStudyStatus();
+  child.emit('message', {status: {...state, phase:'paused', loginRequired:'content'}});
+  expect(manager.command('resume')).toMatchObject({phase:'paused', loginRequired:'content'});
+  expect(child.send).toHaveBeenLastCalledWith({action:'resume'});
+  child.emit('message', {status: {...state, phase:'running'}});
+  expect(manager.status().phase).toBe('running');
+  expect(manager.status().loginRequired).toBeUndefined();
+ } finally { await manager.stop(); }
+});
+it('U校园保活在定时关闭前自行退出，即使返回 0 也记录失败并通知', async () => {
+ vi.useFakeTimers();
+ const notify = vi.fn(), record = vi.fn();
+ const manager = new StudyManager('unipus', { record } as unknown as NonNullable<ConstructorParameters<typeof StudyManager>[1]>, notify);
+ expect(manager.start('/fixture', StudyConfig.parse({}), '', { operation: 'keep-open', background: true, closeAfterMinutes: 30 }).operation).toBe('keep-open');
+ created.child.emit('message', { status: { ...initialStudyStatus(), phase: 'running' } });
+ await vi.advanceTimersByTimeAsync(91000);
+ created.child.emit('exit', 0, null);
+ expect(manager.active).toBe(false);
+ expect(manager.status()).toMatchObject({ phase: 'failed', closeAt: null, message: '保活进程提前退出，未到设定关闭时间' });
+ expect(notify).toHaveBeenCalledExactlyOnceWith('unipus', expect.objectContaining({ phase: 'failed' }));
+ expect(record).toHaveBeenCalledWith('unipus', 'study-exit', { stage: 'running', reason: 'unplanned-exit', facts: { code: 0, signal: null, operation: 'keep-open', elapsedMs: 91000, beforeDeadline: true } });
+ expect(vi.getTimerCount()).toBe(0);
+});
+it('手动停止 U校园保活不会报告为提前退出', async () => {
+ vi.useFakeTimers();
+ const notify = vi.fn(), manager = new StudyManager('unipus', undefined, notify);
+ manager.start('/fixture', StudyConfig.parse({}), '', { operation: 'keep-open', background: true, closeAfterMinutes: 30 });
+ created.child.emit('message', { status: { ...initialStudyStatus(), phase: 'running' } });
+ expect(await manager.stop()).toMatchObject({ phase: 'stopped', closeAt: null });
+ expect(notify).not.toHaveBeenCalled();
+ expect(vi.getTimerCount()).toBe(0);
 });
 it('手动停止取消关闭倒计时，之后不会改变新任务的状态',async()=>{
  vi.useFakeTimers();const manager=new StudyManager();manager.start('/fixture',StudyConfig.parse({}),'',{operation:'play',background:false,closeAfterMinutes:1});await manager.stop();

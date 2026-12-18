@@ -1,7 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { z } from "zod";
-import QRCode from "qrcode";
 import type { Engine } from "../../../packages/core/src/index.js";
 import { agendaEntries } from "../../../packages/contracts/src/agenda.js";
 import {
@@ -140,6 +139,7 @@ export function registerNotificationRoutes(
     if (!config.web.enabled)
       return reply.code(400).send({ error: "请先填写并保存网页推送设置" });
     try {
+      const { default: QRCode } = await import("qrcode");
       const publicKey = await mobile.publicKey();
       const pairing = {
         nonce: randomBytes(24).toString("base64url"),
@@ -263,18 +263,20 @@ export function registerNotificationRoutes(
       }
     },
   );
-  const snapshot = () => {
+  const retentionMs = 30 * 86400000;
+  const snapshot = (now = Date.now()) => {
     const enabled = mobileConfig(store).calendar.enabled;
+    const defaultHours = enabled ? engine.settings().reminderHours : [];
     const items = enabled
       ? agendaEntries(
-          engine.visibleTasks().filter((t) => !engine.initiallyExpired(t)),
+          engine.visibleTasks({ excludeInitiallyExpired: true }),
           engine.schedules(),
         )
           .filter(
             (t) =>
               !t.done &&
               t.dueAt !== null &&
-              t.dueAt >= Date.now() - 30 * 86400000,
+              t.dueAt >= now - retentionMs,
           )
           .map((t) => ({
             id: t.id,
@@ -283,7 +285,7 @@ export function registerNotificationRoutes(
             dueAt: t.dueAt!,
             reminderHours: [
               ...new Set([
-                ...(t.reminderHours ?? engine.settings().reminderHours),
+                ...(t.reminderHours ?? defaultHours),
                 0,
               ]),
             ],
@@ -296,7 +298,25 @@ export function registerNotificationRoutes(
       revision: createHash("sha256").update(JSON.stringify(data)).digest("hex"),
     };
   };
-  app.get("/api/native/calendar", snapshot);
+  // Keep only the digest, not a second copy of every calendar item. SQLite
+  // counts this connection's writes separately from commits by other clients.
+  let cached: { revision: string; changes: number; version: number; at: number; validUntil: number } | undefined;
+  function calendarRevision() {
+    const now = Date.now();
+    if (store.db.inTransaction) return snapshot(now).revision;
+    const { changes, version } = store.first<{ changes: number; version: number }>(
+      "SELECT total_changes() AS changes, data_version AS version FROM pragma_data_version",
+    )!;
+    if (cached && cached.changes === changes && cached.version === version &&
+        now >= cached.at && now <= cached.validUntil) return cached.revision;
+
+    const { items, revision } = snapshot(now);
+    // An event can age out of the 30-day window even with zero writes.
+    const validUntil = items.reduce((end, item) => Math.min(end, item.dueAt + retentionMs), Infinity);
+    cached = { revision, changes, version, at: now, validUntil };
+    return revision;
+  }
+  app.get("/api/native/calendar", () => snapshot());
   app.post("/api/native/calendar/status", (req, reply) => {
     const input = z
       .object({
@@ -306,10 +326,10 @@ export function registerNotificationRoutes(
       })
       .strict()
       .parse(req.body);
-    if (input.revision !== snapshot().revision)
+    if (input.revision !== calendarRevision())
       return reply.code(409).send({ error: "日程已更新，等待下一轮同步" });
     store.set("calendarStatus", { ...input, at: Date.now() });
     return { ok: true };
   });
-  return mobile;
+  return { mobile, calendarRevision };
 }

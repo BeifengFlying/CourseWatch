@@ -154,7 +154,8 @@ final class StudyPreviewCard: NSView {
         let playbackTitle = phase == "paused" ? "继续" : "暂停"
         playback.image = NSImage(systemSymbolName: phase == "paused" ? "play.fill" : "pause.fill", accessibilityDescription: nil)
         playback.title = playbackTitle; playback.setAccessibilityLabel(playbackTitle); playback.toolTip = playbackTitle
-        showRunning.isEnabled = !busy && ["starting", "running", "paused"].contains(phase)
+        let canOpenWhileStarting = value["platform"] as? String != "unipus"
+        showRunning.isEnabled = !busy && (enabled || (canOpenWhileStarting && phase == "starting"))
         note.stringValue = issue ?? (busy ? "正在执行操作…" : ["stopped", "completed", "failed"].contains(phase) ? "最后读取的进度 · " + (value["message"] as? String ?? "") : phase == "paused" ? value["message"] as? String ?? "已暂停" : "播放位置来自当前页面，完成记录以官网为准。")
         note.isHidden = issue == nil && !busy && !["paused", "failed"].contains(phase)
         note.toolTip = note.stringValue; note.textColor = issue == nil ? .secondaryLabelColor : .systemOrange
@@ -168,7 +169,7 @@ final class StudyPreviewCard: NSView {
 
 // Acceptance precedes the local service, notifications and course operations.
 final class FirstRunConsent: NSObject {
-    static let revision = "2026-11-16.1"
+    static let revision = "2026-12-18.1"
     static let acceptanceKey = "CourseWatch.UserAgreement." + revision
     static let projectURL = URL(string: "https://github.com/BeifengFlying/CourseWatch")!
     private(set) var reachedEnd = false
@@ -222,8 +223,8 @@ final class FirstRunConsent: NSObject {
         observers.removeAll()
         reachedEnd = false
         let alert = NSAlert()
-        alert.messageText = "用户协议与免费声明"
-        alert.informativeText = "本软件完全免费。\n\n如果你是在其他付费渠道获取此软件，请立即退款并举报该商家。\n\n使用前请阅读下方《用户协议》，确认同意后继续使用。"
+        alert.messageText = "用户协议与许可说明"
+        alert.informativeText = "官方版本免费下载。\n\n原创内容采用 GPL-3.0-only，第三方组件适用各自许可。\n\n使用前请阅读下方《用户协议》，确认同意后继续使用。"
         alert.addButton(withTitle: "同意并继续")
         alert.buttons[0].isEnabled = false
         agreeButton = alert.buttons[0]
@@ -629,7 +630,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         previewPinned = true; hoverClose?.cancel()
         studyBusy.insert(platform); studyIssues.removeValue(forKey: platform); updateStudyCards()
         let prefix = platform == "unipus" ? "study/unipus/" : "study/"
-        request(prefix + action, method: "POST", body: [:], timeout: 35) { [weak self] result in
+        request(prefix + action, method: "POST", body: [:], timeout: platform == "unipus" && action == "show" ? 50 : 35) { [weak self] result in
             guard let self = self else { return }
             self.studyBusy.remove(platform)
             switch result {
@@ -1149,7 +1150,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
     func poll() {
         guard !polling, !quitting, process?.isRunning == true else { return }
         polling = true
-        request("health") { [weak self] result in
+        request("native/pulse") { [weak self] result in
             guard let self = self else { return }
             self.polling = false
             switch result {
@@ -1163,7 +1164,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
                 self.updateMenu(!self.monitoring ? "监控已暂停" : count == 0 ? "未开启监控对象" : health["status"] as? String == "degraded" ? "平台需要检查" : "正在监控 \(count) 个对象")
                 if self.preview.isShown { self.refreshPreview() }
                 if health["nativePending"] as? Bool == true { self.deliverNotifications() }
-                self.syncCalendar()
+                // A failed EventKit write does not advance appliedRevision.
+                // Keep retrying it, but don't transfer an unchanged agenda.
+                if let revision = health["calendarRevision"] as? String,
+                   revision != self.calendarSync.appliedRevision {
+                    self.syncCalendar()
+                }
             case .failure:
                 self.updateMenu("后台连接中断")
                 if !self.ready {

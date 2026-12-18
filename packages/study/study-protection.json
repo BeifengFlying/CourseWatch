@@ -1,12 +1,32 @@
 {
   "version": 1,
-  "note": "严禁删除。维护须同步实现、行为测试和本清单，不得跳过检查。",
+  "note": "严禁删除或修改核心学习自动化、刷课刷时间与保活代码。维护须同步实现、行为测试和本清单，不得跳过检查。",
   "files": {
-    "packages/study/src/video-quiz.ts": "d19aaf31fc0bac61596a498fc692a48d59015663e08e3bbfa6180080ae55cbd9",
-    "packages/study/src/unipus-activity.ts": "fd062147e37cc4fbed7b3763c23b5ac36d88e63a5ab210ded9a67f7645402514",
-    "tests/study-automation.test.ts": "e46a5fcfd096ebbbc822ef73eb5fa8d5febd9f420f95851fad7c10cddb6a30e9",
-    "packages/study/src/unipus-window.ts": "902b8a616d460793fe4ce2273e6928e928293d267c408e8e5ba81f82f1019056",
-    "tests/unipus-window.test.ts": "845c9e2caf60d59ea605d0a0bd3df449a3b97aab87560b9926568267cc27c47d"
+    "packages/study/src/video-quiz.ts": "680b8af67c61ef49571c45dabda6cef6793407c8aaec1cbce439eced4d56f989",
+    "packages/study/src/unipus-activity.ts": "200df7e2e52c4402b2e57a8eef47c9b7494b7e159e5f20ef78900969470c9fb0",
+    "packages/study/src/keep-open.ts": "51cabff6e55fdcce645d7cedcf58d831566fb73c70c717f2d1d07599b7eb6e46",
+    "packages/study/src/unipus-window.ts": "b7bda464e7661e7f187b2d3ab787ef4a8b8bb22f81735a0cb57248d4ad0650ca",
+    "packages/study/src/worker.ts": "f19a1a2f5dd319e2defaa17be6849867167e96cfd2eef33270e24ef932f37bf5",
+    "packages/study/src/page.ts": "02d0d68537125857d4ea4f5fcdce0bcdf8a953107d7326154ba03ef2dc8a7c64",
+    "packages/study/src/manager.ts": "b5214da55f716968e262a1492f322e5846422889eb382a1289fafdd58f4a384a",
+    "packages/study/src/timing.ts": "066a740bd3f0d223e5326498e70668f626c70c3252425c42184f95b0b78a84af",
+    "packages/study/src/unipus-worker.ts": "ffdfed6f3d76ccf1a8c235eac0d0906011deb6d9e623250bac00671e12e067ab",
+    "packages/study/src/unipus-page.ts": "4f0db879f738b4892fb46ec8acd2f7c5a0d915d328900340455ebc65324d5a20",
+    "packages/study/src/unipus-launch.ts": "fbc9d3e36679e3595f778ebd0e34f9d4e95fd45ea5ee962bbe37e135d39478b2",
+    "packages/study/src/unipus-official-duration.ts": "8e1b98f95138348a7e77b29461efcb872882d8b62cdc0e4d5c6a15bb4a87ce40",
+    "scripts/verify-study-protection.mjs": "c3bc1a39c80d62dfd34b4da4c5870df192c15ed02257ba6bfc7c761707bdd49b",
+    "tests/study-automation.test.ts": "cb4dc09bb4348fd2502fe0e13242f73d375f180925b62a8993d7c5c2a710d701",
+    "tests/study-keep-open.test.ts": "f97c5b742ae41d291c920d7352e9c1d6033565298758933222c7355a5333468f",
+    "tests/unipus-window.test.ts": "adb5ecd2720a4b401ed1a31995b71d39c05acb908169e405b1894cb7c071d0a3",
+    "tests/study-lifecycle.test.ts": "dec358a02c534c364c414f3d53606edf71acfb56cd34b4d3840a33d1ae511148",
+    "tests/unipus-background-runtime.test.ts": "6dc575c48cda6a219af541c96aa323b91847ee9788624bc40663e7e9b4e4182d",
+    "tests/unipus-study.test.ts": "1c4381a806c4ec7daf4bc831d484e62eb91ce81faa451664847a97abccb663b3",
+    "tests/unipus-launch.test.ts": "f6b710f55944ce0cce685b6594913934cbfbb49078c6e03abcadb22611e0a699",
+    "tests/unipus-catalog.test.ts": "9c093fe56fe7f4d036e52b132ad7533c61ad15dbd38dd6a6c4a9d544f2cb0483",
+    "tests/study-browser.test.ts": "ba24bb889bce255f6b243d5df13fc450f583b118eda9a04f9ab0641a6addb2d1",
+    "tests/study-tasks.test.ts": "a0ac19e98da2a5f754f88e4765aef4f0cecf611d09c09d4df2daa07576aaefde",
+    "tests/study-timing.test.ts": "3f2cfa15475843d3bf55e5482ca22349097c71c2481083c698d8824c0eb311de",
+    "tests/study-protection.test.ts": "4ecc5bcedf29b97c107e743dcc30466652c04631b5a95fec1a1dbeab8b580275"
   },
   "wiring": [
     {
@@ -14,7 +34,10 @@
       "required": [
         "import { solveVideoQuizzes",
         "const videoAttempts: VideoQuizAttempts = new Map();",
-        "await solveVideoQuizzes(page, videoAttempts, signal, log)"
+        "await solveVideoQuizzes(page, videoAttempts, signal, log)",
+        "await keepPageOpen(context, \"chaoxing\", status, send, () => stopping);",
+        "await applyAnswers(page, frame, questions, answerList, expectedURL, signal);",
+        "await submitChapter(page, frame, expectedURL, questions, signal);"
       ]
     },
     {
@@ -23,16 +46,97 @@
         "await keepUnipusActive(page, signal);",
         "new UnipusWindow(await browserLaunchOptions(), backgroundRun)",
         "send, () => stopping, () => pending.signal, work => { iterationDone = work; }",
+        "await keepPageOpen(() => windowSession!.context!, \"unipus\", status, send, () => stopping, () => pending.signal, work => { iterationDone = work; });",
         "if (windowSession?.background) await switchWindow(false);",
-        "if (backgroundRun && !windowSession?.background) await switchWindow(true);"
+        "if (backgroundRun && !windowSession?.background) await switchWindow(true);",
+        "保活检查会自动重试",
+        "status.loginRequired",
+        "await playUnipusMedia(page)",
+        "await submitUnipusPractice(page, frame, questions, expectedURL, signal, expectedFrameURL)"
       ]
     },
     {
       "file": "packages/study/src/keep-open.ts",
       "required": [
         "if (status.phase === 'paused')",
-        "await keepUnipusActive(page,signal?.())",
-        "await releaseUnipusActivity(page)"
+        "await keepUnipusActive(page,signal)",
+        "await releaseUnipusActivity(page)",
+        "keepOpenRetryDelay(failures)",
+        "block=kind",
+        "pickKeepOpenPage",
+        "status.heartbeatAt=deps.now()",
+        "delete status.loginRequired"
+      ]
+    },
+    {
+      "file": "packages/study/src/unipus-activity.ts",
+      "required": [
+        "UNIPUS_KEEPALIVE_INTERVAL_MS = 60 * 1000",
+        "idleNoticeText",
+        "_mask_notice_id_",
+        "new PointerEvent('pointerdown'",
+        "new MouseEvent('click'",
+        "transient(error)",
+        "没有唯一的继续按钮",
+        "if (!dispatched) return false;"
+      ]
+    },
+    {
+      "file": "packages/study/src/manager.ts",
+      "required": [
+        "this.deadline = options?.closeAfterMinutes ? Date.now() + options.closeAfterMinutes * 60000 : null;",
+        "this.closeTimer = setTimeout",
+        "const unplannedKeepOpenExit = this.platform === 'unipus' && operation === 'keep-open'",
+        "beforeDeadline",
+        "heartbeatAt: Date.now()"
+      ]
+    },
+    {
+      "file": "packages/study/src/timing.ts",
+      "required": [
+        "export class StudyTiming",
+        "this.mediaSeconds += advancing",
+        "reached(targetMinutes: number)"
+      ]
+    },
+    {
+      "file": "packages/study/src/unipus-page.ts",
+      "required": [
+        "export async function unipusFrames",
+        "allowIdleConfirmation",
+        "长时间未点击",
+        "export async function playUnipusMedia",
+        "export async function applyUnipusAnswers",
+        "export async function submitUnipusPractice"
+      ]
+    },
+    {
+      "file": "packages/study/src/unipus-launch.ts",
+      "required": [
+        "export const UNIPUS_DETAIL_TIMEOUT_MS = 45_000;",
+        "export async function unipusContentReady",
+        "export async function openUnipusStudy"
+      ]
+    },
+    {
+      "file": "packages/study/src/unipus-official-duration.ts",
+      "required": [
+        "export async function readUnipusOfficialDuration"
+      ]
+    },
+    {
+      "file": "packages/study/src/catalog-worker.ts",
+      "required": [
+        "import { readUnipusOfficialDuration } from './unipus-official-duration.js';",
+        "const seconds = await readUnipusOfficialDuration(page, message.courses[0].name);"
+      ]
+    },
+    {
+      "file": "packages/study/src/unipus-window.ts",
+      "required": [
+        "headless: background",
+        "...studyBrowserArgs",
+        "this.background = background"
       ]
     },
     {
@@ -67,11 +171,20 @@
       ]
     },
     {
-      "file": "packages/study/src/unipus-window.ts",
+      "file": "apps/extension/components/ExperimentalStudy.vue",
       "required": [
-        "headless: background",
-        "...studyBrowserArgs",
-        "this.background = background"
+        "const closeMinutesKey = `coursewatch-study-close-minutes:${props.platform}`;",
+        "if (mode === \"keep-open\" && closeAfterMinutes.value === 0) closeAfterMinutes.value = 30",
+        "localStorage.setItem(closeMinutesKey, String(value))",
+        "closeAfterMinutes: closeAfterMinutes.value,",
+        "每 1 分钟模拟鼠标移动和点击"
+      ]
+    },
+    {
+      "file": "packages/contracts/src/study.ts",
+      "required": [
+        "closeAfterMinutes: z.number().int().min(0).max(1440).default(0),",
+        "v.operation !== \"keep-open\" || v.closeAfterMinutes > 0"
       ]
     }
   ]

@@ -83,7 +83,7 @@ export async function waitForCourseCatalog(page: Page, course: Pick<CourseRecord
 // Card totals do not contain chapter entries. Follow the selected book's
 // official navigation and wait for its content directory, including popups.
 // The catalog worker blocks media playback before opening these pages.
-export async function readUnipusCourseCatalog(page: Page, course: Pick<CourseRecord,'id'|'name'|'platform'>, timeout = 12000): Promise<CourseLearningProgress> {
+export async function readUnipusCourseCatalog(page: Page, course: Pick<CourseRecord,'id'|'name'|'platform'>, timeout?: number): Promise<CourseLearningProgress> {
   let step = 'read-card-progress';
   try {
     const progress = await waitForCourseCatalog(page, course, timeout);
@@ -94,7 +94,7 @@ export async function readUnipusCourseCatalog(page: Page, course: Pick<CourseRec
     step = 'open-content';
     const content = await openUnipusStudy(page, course.name, timeout);
     step = 'read-chapter-directory';
-    const deadline = Date.now() + timeout;
+    const deadline = Date.now() + (timeout ?? 12000);
     do {
       const chapters = await readStudyChapters(content, 'unipus');
       if (chapters.length) {

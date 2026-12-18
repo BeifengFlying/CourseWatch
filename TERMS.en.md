@@ -2,25 +2,9 @@
 
 [简体中文](TERMS.md) · **English**
 
-Applicable project: CourseWatch. Applicable versions: source and installer versions newly released with these Terms starting with 0.2.36. Earlier versions remain subject to the terms supplied with them. Chinese terms and English translation updated: 2026-11-15.
-
-**Noncommercial use only. Commercial use is prohibited.** See Section 8 for scope and treatment of existing grants.
-
-The Project is distributed based on [Apache License 2.0](LICENSE). Additional project conditions concerning use, noncommercial distribution and beta risks are collected in these Terms. LICENSE retains the unmodified standard Apache-2.0 text; additional conditions do not replace that text. Third-party software, assets and platform content retain their own licenses or terms of service.
-
-The additional project conditions are not standard Apache-2.0 provisions. Their formation, scope and enforceability depend on applicable law and the actual agreement of the relevant parties; they cannot unilaterally revoke rights already granted under Apache-2.0.
+Updated: 2026-12-14. CourseWatch software is distributed under [GPL-3.0-only](LICENSE). This document describes operation, third-party rules and risks; it does not impose additional terms on GPLv3 rights. See the [historical licensing notice](docs/legal/HISTORICAL_RELICENSING.md).
 
 Definitions: “Project” means the original CourseWatch code, documentation and applications provided by the maintainer. “User” means an individual or organization that downloads, installs, runs, modifies or redistributes the Project. “Learning Platform” means a third-party educational website to which the Project connects or provides a link. “Platform Data” means courses, homework, exams, dates, times, statuses and related content read from a Learning Platform, excluding personal schedules created by the User.
-
-## 0. License Scope and Historical Versions
-
-0.1 [LICENSE](LICENSE) retains the unmodified standard Apache-2.0 text. Additional project conditions are kept in TERMS.md and TERMS.en.md and supplied with distributions. They must not be presented as restrictions inherent in Apache-2.0.
-
-0.2 Historical versions retain their supplied documents. Versions 0.2.32 and 0.2.35 supplied a separate noncommercial license; versions 0.2.33 and 0.2.34 supplied the Apache text and project Additional Terms. This release does not retroactively replace those documents or revoke valid prior grants.
-
-0.3 [licenses/Apache-2.0.txt](licenses/Apache-2.0.txt) retains a copy of the standard Apache text. [licenses/CourseWatch-Noncommercial-1.0.txt](licenses/CourseWatch-Noncommercial-1.0.txt) is a historical noncommercial license record, not this version's root license. Changes to project terms do not relicense third-party material.
-
-0.4 Chinese and English texts should be interpreted consistently. Seek written clarification from relevant rights holders through the Project's public feedback channel if ambiguity arises. Do not infer withdrawal of third-party rights or valid prior grants. These documents do not replace a complete ownership or legal review.
 
 ## 1. Data Sources
 
@@ -60,21 +44,21 @@ Definitions: “Project” means the original CourseWatch code, documentation an
 
 5.2 Users must independently verify homework, exams and deadlines, retain other reminder methods, and back up important items before upgrading or removing data. CourseWatch must not be used as the sole source of reminders. Completion marks within the application must not be treated as proof of submission to a platform.
 
-5.3 To the extent permitted by applicable law and unless otherwise agreed in writing, the Project is provided on an “as is” basis. Liability for missed homework, missed exams, effects on grades or academic progress, account restrictions, data loss or other losses arising from use of, or inability to use, the Project is governed by these Terms, [Sections 7, 8 and 9 of Apache-2.0](LICENSE), and applicable law. Specific risks and the scope of liability are described in the [Beta Use Notice and Disclaimer](DISCLAIMER.md).
+5.3 To the extent permitted by applicable law and unless otherwise agreed in writing, the Project is provided on an “as is” basis. Liability for missed homework, missed exams, effects on grades or academic progress, account restrictions, data loss or other losses arising from use of, or inability to use, the Project is governed by [GPLv3 Sections 15–17](LICENSE) and applicable law. Specific risks and the scope of liability are described in the [Beta Use Notice and Disclaimer](DISCLAIMER.md).
 
 5.4 These Terms do not exclude or limit liability that cannot lawfully be excluded or limited, including liability for personal injury where exclusion is prohibited, liability for property loss caused by intentional misconduct or gross negligence where exclusion is prohibited, or other statutory rights.
 
 5.5 After the main window is closed or minimized, the application may continue running in the menu bar and perform monitoring and reminders according to its configuration. Suspending main-window rendering does not stop the background service. “Pause monitoring” in the menu bar does not quit the application or disable all reminders. Immediate reminders are unavailable while the computer is asleep or powered off, or after the application exits. Acceptance of a notification by the system does not mean the User has seen it.
 
-## 6. Restrictions on Use
+## 6. Platform Rules and Experimental Features
 
 6.1 The Project must not be used in violation of applicable laws or regulations. Users must comply with institutional rules and Learning Platform terms of service. Ownership of an account does not necessarily mean that the platform permits automated access. Connections must be stopped where such access is not permitted.
 
-6.2 The Project must not be used to access another person's account or data without authorization, bypass access controls or CAPTCHA, attack a platform, collect data beyond the permitted scope, or assist cheating. **The Chaoxing and Unipus experimental features are solely for technical implementation verification and reference, and must not be used for other purposes.** They must not be used to complete actual course tasks on someone's behalf, obtain grades or study-time credit, establish attendance, provide proxy-study services, cheat or provide paid services. Where permission for the relevant automation under law, institutional rules, course requirements and platform terms cannot be established, do not run it in actual courses; use local mock pages or test environments under your control. Calling an activity technical verification does not establish platform authorization or a legal exemption.
+6.2 The software license does not grant access to third-party accounts or permission to bypass platform controls, automate coursework or collect restricted data. Verify applicable law, institutional rules, course requirements and platform terms before running automation in a real course. Test using local mock pages or an environment you control.
 
 6.3 Experimental features are off by default, require separate confirmation for each platform, and must be started separately. Chapter or unit practice is filled and submitted automatically only after enabling practice auto-submission. Chaoxing video pop-up questions enumerate options and make actual submissions without a model, independently of the practice auto-submission and playback chapter-test switches. Unipus simulates mouse activity on entry to a study page and every five minutes thereafter, and automatically confirms identified ordinary inactivity prompts when they appear. Normal-speed playback, native controls and the absence of constructed study-time reports do not establish permission for automation. The official site may still create study or completion records, which do not prove personal participation. Recognized exams and assessments are excluded; unknown pages, identity checks or uncertain results pause the process. Full behavior, data transfers and local retention are described in the [Experimental Feature Purpose and Automation Boundaries](docs/legal/AUTOMATION_BOUNDARIES.md) (Chinese), DISCLAIMER.md and PRIVACY.md.
 
-6.4 Automated access may trigger platform verification, rate limits or account risk controls. Continued availability of access methods is not guaranteed. Users who independently use experimental features for purposes other than technical implementation verification and reference, or violate law, institutional rules, course requirements or platform terms, bear the consequences attributable to their conduct and fault under applicable law, including changes to study records or grades, account restrictions, API charges and data loss. These Terms do not exclude liability imposed on the developer or another party, or any liability that cannot lawfully be excluded.
+6.4 Automation may trigger verification, rate limits, changes to study records or grades, account restrictions, API fees or data loss. Liability is determined by applicable law; this notice does not exclude liability that cannot legally be excluded.
 
 ## 7. Academic Matters and Platform Rights
 
@@ -82,25 +66,16 @@ Definitions: “Project” means the original CourseWatch code, documentation an
 
 7.2 Users must respect rights in course content, exam questions and platform software. The Project's license must not be treated as authorization to copy, sell or publicly distribute third-party content.
 
-## 8. Prohibition of Commercial Use and Redistribution
+## 8. License and Redistribution
 
-8.1 **Commercial use of the Project, modified versions or its functionality is prohibited.** Commercial use includes, without limitation, selling or distributing the software for a fee, providing paid deployment or proxy-study services, integrating the Project into paid products or services, and using the Project to display advertising or obtain other commercial revenue. The Project is provided free of charge. Ordinary course task management, personal schedules and reminders may be used for everyday noncommercial purposes. Experimental features are additionally limited by Section 6 to technical implementation verification and reference, and must not be used for other purposes. Advertising or other commercial partnerships and donations are not accepted. No commitment is made to paid support, reminder effectiveness or academic outcomes.
+8.1 GPL-3.0-only permits running, modifying and redistributing the covered software, including commercially. Conveying binaries requires making the Corresponding Source available as provided in GPLv3 Section 6. Retain notices and identify modifications as required by applicable licenses.
 
-8.2 Redistribution must comply with Apache-2.0, legally applicable additional conditions in these Terms and third-party licenses. Redistributors must retain applicable LICENSE, NOTICE, copyright and attribution notices and provide these Terms, the Beta Disclaimer and the Privacy and Data Notice. Distribution pages and accompanying documentation must prominently state “Noncommercial use only. Commercial use is prohibited.” This restriction must not be removed or obscured where the Project has the authority to require its retention. Modifications to others' files must be prominently identified. Modified versions must not be presented as original versions released by the maintainer, and must not imply endorsement by an institution or Learning Platform.
+8.2 The [historical licensing notice](docs/legal/HISTORICAL_RELICENSING.md) covers prior versions without revoking earlier grants. Third-party components retain their own terms.
 
-8.3 These restrictions apply only to original material that the Project has authority to license, to the extent permitted by applicable law. They do not alter the independent licenses of third-party components. New terms do not retroactively replace licenses of earlier versions or revoke Apache-2.0 rights already lawfully granted on an irrevocable basis. Material covered by those grants remains subject to its original authorization.
+## 9. Notices and Feature Confirmation
 
-8.4 The standard Apache-2.0 text permits commercial use. The noncommercial requirements in this section are additional project conditions, not provisions of Apache-2.0 itself. They must not be presented as a commercial-use prohibition inherent in the standard license. Additional conditions cannot unilaterally revoke valid Apache-2.0 grants; their formation and enforceability depend on applicable law and actual agreement. Removing old installers does not revoke earlier grants.
+9.1 The [Beta Disclaimer](DISCLAIMER.md) and [Privacy and Data Notice](PRIVACY.md) describe risks and data handling. Reading or accepting these notices is not a condition for exercising GPLv3 rights.
 
-
-## 9. Acceptance of These Terms
-
-9.1 Version 0.2.36 uses first-launch agreement revision `2026-11-15.2`; acceptance of an older revision is not reused. The backend starts only after explicit acceptance is saved locally; rejection or dismissal exits the application. Before downloading, installing or using the Project, read these Terms, the [Beta Disclaimer](DISCLAIMER.md) and the [Privacy and Data Notice](PRIVACY.md). Use of the Project indicates acceptance of those documents. Users who do not accept them should stop using the Project and remove local data as appropriate. Formation and enforceability of that agreement, and any duty to provide notice or explanation, remain subject to applicable law. Acceptance does not mean that Users waive all statutory rights.
-
-9.2 Redistributors must provide recipients with the above documents and applicable licenses, retain beta labels and known limitations, and avoid presenting a test package as a fully verified stable release.
-
-9.3 Any changes to the Terms in later versions must state the applicable version and update date. New terms do not retroactively replace previously applicable licenses or unilaterally revoke rights already lawfully granted on an irrevocable basis.
-
-9.4 Experimental features retain a separate enablement confirmation. The notice versions are `2026-11-15.1` for Chaoxing and `2026-11-15.u1` for Unipus. Earlier versions require confirmation again; model settings and keys are retained. For each platform and notice version, the local database stores the latest confirmation time and acknowledgement text without automatically uploading them. These records contain no identity or platform authorization evidence, do not establish compliant use, and do not replace adequate notice of important terms. Storage, backups and deletion are described in PRIVACY.md.
+9.4 Experimental features retain a separate enablement confirmation. The notice versions are `2026-12-14.1` for Chaoxing and `2026-12-14.u1` for Unipus. Earlier versions require confirmation again; model settings and keys are retained. For each platform and notice version, the local database stores the latest confirmation time and acknowledgement text without automatically uploading them. These records contain no identity or platform authorization evidence, do not establish compliant use, and do not replace adequate notice of important terms. Storage, backups and deletion are described in PRIVACY.md.
 
 Questions about these Terms or beta versions may be directed to the maintainer through the Project's public feedback channel or the original channel through which the test package was supplied. Do not include account credentials or unredacted personal data in public feedback.

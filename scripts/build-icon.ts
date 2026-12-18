@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { iconSvg } from "../packages/core/src/icon.js";
 
 const root = resolve(".");
 const candidates = [
@@ -33,7 +34,7 @@ const png = await readFile(join(exports, "legacy-default-1024.png"));
 await writeFile("apps/extension/public/coursewatch.png", png);
 // Preserve the existing web asset URL. This is a generated raster wrapper,
 // not the editable source; the outlined layers live in AppIcon.icon/Assets.
-const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024"><title>CourseWatch</title><image width="1024" height="1024" href="data:image/png;base64,${png.toString("base64")}"/></svg>\n`;
+const svg = iconSvg(png);
 await writeFile("apps/extension/public/coursewatch.svg", svg);
 await writeFile("design/icon/coursewatch.svg", svg);
 await writeFile("design/icon/coursewatch.png", png);

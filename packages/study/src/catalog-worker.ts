@@ -10,16 +10,18 @@ import { readUnipusCourseCatalog, waitForCourseCatalog } from './catalog.js';
 import { openUnipusCourses } from './unipus-launch.js';
 import { watchStudyBrowser, reportStudyFailure } from './diagnostics.js';
 import { readCatalogTaskStates } from './catalog-tasks.js';
+import { readUnipusOfficialDuration } from './unipus-official-duration.js';
+import { StudyError } from './errors.js';
 let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
 let sessionTracker: ReturnType<typeof trackUnipusSession> | undefined;
 async function close() { await sessionTracker?.stop().catch(()=>{}); await browser?.close().catch(()=>{}); process.exit(0); }
 process.on('disconnect',()=>void close());process.on('SIGTERM',()=>void close());
 process.once('message',async (message:any)=>{
  try {
-  const session=await new Vault(message.dir).read(message.platform);if(!session)throw new Error('请先登录平台');
+  const session=await new Vault(message.dir).read(message.platform);if(!session)throw new StudyError('本机未保存平台登录，请在平台设置中登录');
   browser=await chromium.launch({...await browserLaunchOptions(),headless:true});
   const context=await browser.newContext({storageState:message.platform === "unipus" ? unipusBrowserState(session) : session,acceptDownloads:false});
-  if(message.platform === "unipus") sessionTracker=trackUnipusSession(context,new Vault(message.dir),session);
+  if(message.platform === "unipus" && !message.officialDuration) sessionTracker=trackUnipusSession(context,new Vault(message.dir),session);
   // Catalog inspection must not play a course while reading task flags.
   await context.route('**/*', route => route.request().resourceType() === 'media' ? route.abort() : route.continue());
   await context.addInitScript(() => document.addEventListener('play', event => { if (event.target instanceof HTMLMediaElement) event.target.pause(); }, true));
@@ -31,6 +33,11 @@ process.once('message',async (message:any)=>{
     await openUnipusCourses(page);
   }
   else await portal.goto('https://i.chaoxing.com/',{waitUntil:'domcontentloaded',timeout:30000});
+  if (page && message.officialDuration === true) {
+    const seconds = await readUnipusOfficialDuration(page, message.courses[0].name);
+    process.send?.({ result: { items: [], issues: [], officialDuration: { seconds, observedAt: Date.now() } } });
+    return;
+  }
   const items=[];const issues=[];
   let deadlines: Map<string,string|null> | undefined;
   if(message.platform==='chaoxing') {
@@ -74,6 +81,12 @@ process.once('message',async (message:any)=>{
   }
   if(message.courses.length>20)issues.push('本轮最多读取20门课程，请按课程查询其余进度');
   process.send?.({result:{items,issues}});
- }catch(error) {await reportStudyFailure(error, 'catalog', browser?.contexts()[0]?.pages().at(-1));process.send?.({error:'课程进度读取未完成，请检查登录及官网页面后重试'});}
+ }catch(error) {
+   await reportStudyFailure(error, message.officialDuration ? 'official-duration' : 'catalog', browser?.contexts()[0]?.pages().at(-1));
+   process.send?.({error: message.officialDuration
+     ? error instanceof StudyError ? error.message : (error instanceof Error && error.name === 'TimeoutError'
+       ? '官网学习记录加载超时' : '官网学时未读取')
+     : '课程进度读取未完成，请检查登录及官网页面后重试'});
+ }
  finally {await sessionTracker?.stop().catch(()=>{});await browser?.close();process.disconnect?.();}
 });

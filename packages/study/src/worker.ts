@@ -1,3 +1,4 @@
+// 严禁删除或修改：学习通播放、章节导航、答题与视频弹题的自动化学习主循环。
 import { canRequestChapterAnswers, enterChapterTask, readChapterTasks, skipCompletedTask } from "./chapter-tasks.js";
 import { skipCompletedChapter } from "./completed-chapter.js";
 import { chromium, type Browser, type Page } from "playwright";
@@ -19,6 +20,7 @@ let startupStage: StudyFailureStage = "settings";
 import { keepPageOpen } from "./keep-open.js";
 import { readStudyProgress } from "./progress.js";
 import { solveVideoQuizzes, type VideoQuizAttempts } from "./video-quiz.js";
+import { modelUpdate } from "./model-delta.js";
 import { answerWithSkills, StudySkills } from "./skills.js";
 import { skipStudyCheck } from "./skip-check.js";
 import { readQuestions, assertPageAllowed, applyAnswers, submitChapter, mediaTick, pauseMedia, documentStep, documentProgress, nextNativePage, nextNativeTab, selectNativeTab, chapterConfirmedComplete, chapterQuizComplete } from "./page.js";
@@ -237,7 +239,8 @@ async function run(message: any) {
             status.modelActivity = {question:index + 1,total:questions.length,phase:'requesting',reasoning:'',answer:'',updatedAt:Date.now()}; send();
             const output = await answerWithSkills(config, message.key, question, signal, image, skills, log, fetch, update => {
               if (signal.aborted) return;
-              status.modelActivity = {question:index + 1,total:questions.length,phase:update.answer ? 'answering' : 'thinking',...update,updatedAt:Date.now()}; send();
+              const modelDelta = modelUpdate(status, update);
+              process.send?.({ modelDelta });
             }, () => {
               if (status.requests >= config.questionLimit) throw new Error("已达到本轮模型请求上限；请停止后调整上限或开始新任务");
               status.requests++;

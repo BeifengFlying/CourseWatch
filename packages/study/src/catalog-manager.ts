@@ -1,9 +1,9 @@
 import { fork, type ChildProcess } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import type { CourseRecord } from '../../contracts/src/index.js';
-import type { CourseLearningProgress, StudyPlatform } from '../../contracts/src/study.js';
+import type { CourseLearningProgress, OfficialStudyDuration, StudyPlatform } from '../../contracts/src/study.js';
 import type { DiagnosticLog } from '../../core/src/diagnostics.js';
-type CatalogResult = { items: CourseLearningProgress[]; issues: string[] };
+type CatalogResult = { items: CourseLearningProgress[]; issues: string[]; officialDuration?: OfficialStudyDuration };
 export class CourseCatalogManager {
   constructor(private diagnostics?: DiagnosticLog, private browser?: () => string) {}
   private running = false;
@@ -25,7 +25,7 @@ export class CourseCatalogManager {
     await released;
     if (this.child === child) this.child = undefined;
   }
-  async read(dir: string, platform: StudyPlatform, courses: CourseRecord[]): Promise<CatalogResult> {
+  async read(dir: string, platform: StudyPlatform, courses: CourseRecord[], officialDuration = false): Promise<CatalogResult> {
     if (this.running) throw new Error('正在读取课程进度，请稍后重试');
     this.running = true;
     let child: ChildProcess | undefined;
@@ -45,10 +45,10 @@ export class CourseCatalogManager {
           if (value.partial) partial = value.partial; else done(value.error, value.result);
         };
         const failed = () => done('无法启动进度读取');
-        const exited = () => done('进度读取进程已退出，旧进度已保留');
-        const timer = setTimeout(() => partial?.items.length ? done(undefined, { items: partial.items, issues: [...partial.issues, '部分课程读取超时，已保留本轮读取结果；其余课程可单独查询'] }) : done('课程进度读取超时，旧进度已保留'), 90000);
+        const exited = () => done(officialDuration ? '官网学时读取进程已退出' : '进度读取进程已退出，旧进度已保留');
+        const timer = setTimeout(() => partial?.items.length ? done(undefined, { items: partial.items, issues: [...partial.issues, '部分课程读取超时，已保留本轮读取结果；其余课程可单独查询'] }) : done(officialDuration ? '官网学时读取超时' : '课程进度读取超时，旧进度已保留'), 90000);
         worker.on('message', message); worker.once('error', failed); worker.once('exit', exited);
-        worker.send({ dir, platform, courses }, error => { if (error) failed(); });
+        worker.send({ dir, platform, courses, ...(officialDuration ? { officialDuration } : {}) }, error => { if (error) failed(); });
       });
     } finally {
       if (child) await this.release(child);

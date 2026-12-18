@@ -6,6 +6,7 @@ export interface AppRelease {
   url: string;
   notes: string;
   prerelease: boolean;
+  installer?: string;
 }
 export interface AppUpdateStatus {
   currentVersion: string;
@@ -30,6 +31,16 @@ export function releasePage(version: string): string {
   if (!versionParts(version)) throw new Error('版本格式无效');
   return `https://github.com/${UPDATE_REPOSITORY}/releases/tag/v${version}`;
 }
+// 只拼接本仓库同一标签下的已知安装包，不执行 API 返回的外部链接。
+export function installerUrl(release: AppRelease): string | null {
+  const { version, url, installer } = release;
+  if (!installer || !safeReleasePage(url) || !versionParts(version)) return null;
+  if (url !== releasePage(version) && url !== releasePage(version) + '-desktop') return null;
+  const prefix = 'CourseWatch-' + version + '-';
+  if (!installer.startsWith(prefix) || !/^(mac-(arm64|x64)(-lean-hfs|-hfs)?\.dmg|win-x64-setup\.exe)$/.test(installer.slice(prefix.length))) return null;
+  return url.replace('/releases/tag/', '/releases/download/') + '/' + installer;
+}
+
 export function safeReleasePage(value: string): boolean {
   try {
     const url = new URL(value);

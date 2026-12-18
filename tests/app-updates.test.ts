@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { Store } from '../packages/storage/src/index.js';
 import { Engine } from '../packages/core/src/index.js';
 import { AppUpdates, newestRelease } from '../packages/core/src/updates.js';
-import { UPDATE_API_URL, UPDATE_INTERVAL_MS, isNewerVersion, releasePage, safeReleasePage } from '../packages/contracts/src/updates.js';
+import { UPDATE_API_URL, UPDATE_INTERVAL_MS, installerUrl, isNewerVersion, releasePage, safeReleasePage } from '../packages/contracts/src/updates.js';
 import { defaultMobileNotifications } from '../packages/contracts/src/mobile-notifications.js';
 let dir: string, store: Store, engine: Engine, now: number, updates: AppUpdates;
 const release = (version = '0.2.34', extra = {}) => ({ tag_name: `v${version}`, draft: false, prerelease: true,
@@ -15,6 +15,19 @@ afterEach(async () => { await updates?.close(); store.close(); rmSync(dir, { rec
 function checker(request: typeof fetch, current = '0.2.32') {
   return new AppUpdates(store, value => engine.enqueue(`app-update:${value.version}`, '新版本', value.url, null, 'update'), request, current, () => now);
 }
+it('0.3.0 不提示同版，仅为更高版本构造本仓库的安装包地址', async () => {
+  const name = 'CourseWatch-0.3.1-mac-arm64-lean-hfs.dmg';
+  updates = checker(async () => new Response(JSON.stringify([release('0.3.0')])), '0.3.0');
+  expect((await updates.check(true)).latest).toBeNull();
+  const latest = newestRelease([release('0.3.1', { assets: [{ name, state: 'uploaded' }] })])!;
+  if (process.platform === 'darwin' && process.arch === 'arm64') expect(latest.installer).toBe(name);
+  expect(installerUrl({ ...latest, installer: name })).toBe('https://github.com/BeifengFlying/CourseWatch/releases/download/v0.3.1/' + name);
+  for (const installer of ['../' + name, name + '?redirect=x', name + '.sha256', name.replace('0.3.1', '0.3.0')]) {
+    expect(installerUrl({ ...latest, installer })).toBeNull();
+  }
+  expect(installerUrl({ ...latest, installer: name, url: releasePage('0.3.0') })).toBeNull();
+});
+
 it('按数字比较补丁及主次版本，拒绝非版本和非项目下载地址', () => {
   expect(isNewerVersion('0.2.100', '0.2.99')).toBe(true);
   expect(isNewerVersion('0.10.0', '0.9.99')).toBe(true);

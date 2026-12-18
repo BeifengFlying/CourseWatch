@@ -1,14 +1,41 @@
+// 严禁删除或修改：学习任务生命周期、定时关闭、心跳及异常退出处理。
 import { fork, type ChildProcess } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { initialStudyStatus, type StudyConfig, type StudyStart, type StudyStatus, type StudyPlatform, type StudyProgress, type StudyPosition, studyPlatformNames } from "../../contracts/src/study.js";
 import { DiagnosticLog } from '../../core/src/diagnostics.js';
+import { applyModelUpdate } from "./model-delta.js";
 export class StudyManager {
   private worker?: ChildProcess;
   private state = initialStudyStatus();
   private closeTimer?: ReturnType<typeof setTimeout>;
   private deadline: number | null = null;
   private generation = 0;
-  constructor(readonly platform: StudyPlatform = "chaoxing", private diagnostics?: DiagnosticLog, private notify?: (platform: StudyPlatform, status: StudyStatus) => void, private remember?: (courseKey: string, progress: StudyProgress) => void, private browser?: () => string) {}
+  private savedPosition?: string;
+  constructor(readonly platform: StudyPlatform = "chaoxing", private diagnostics?: DiagnosticLog, private notify?: (platform: StudyPlatform, status: StudyStatus) => void, private remember?: (courseKey: string, progress: StudyProgress) => void | boolean, private browser?: () => string) {}
+
+  // A separate catalog refresh can replace chapter tasks while this worker runs.
+  invalidatePosition() {
+    this.savedPosition = undefined;
+  }
+
+  private savePosition(course: { key: string; name: string } | undefined) {
+    const progress = this.state.progress;
+    if (!this.remember || !course || this.state.operation === "keep-open" || !progress?.chapterId) return;
+    if (progress.courseKey !== course.key &&
+        !(this.platform === "unipus" && progress.course === course.name)) return;
+
+    // Media seconds, observation time and model text are not persisted here.
+    // Compare values, not object identity: IPC deserializes a fresh object.
+    const key = JSON.stringify([course.key, progress.chapterId, progress.chapter, progress.tabId, progress.tasks]);
+    if (key === this.savedPosition) return;
+    this.invalidatePosition();
+    try {
+      if (this.remember(course.key, progress) !== false) this.savedPosition = key;
+    } catch {
+      // A failed or partial write must be retried even if the next snapshot is identical.
+      this.diagnostics?.record(this.platform, "study-position-failed");
+    }
+  }
   private attention() {
     try { this.notify?.(this.platform, this.status()); }
     catch { this.diagnostics?.record(this.platform, 'study-notice-failed'); }
@@ -21,35 +48,54 @@ export class StudyManager {
     const path = fileURLToPath(new URL(`./${file}.${import.meta.url.endsWith(".ts") ? "ts" : "js"}`, import.meta.url));
     const child = fork(path, [], { execArgv: path.endsWith(".ts") ? ["--import", "tsx"] : [], env: { ...process.env, ...(this.browser ? { COURSEWATCH_BROWSER: this.browser() } : {}) }, stdio: ["ignore", "ignore", "pipe", "ipc"], windowsHide: true });
     const generation = ++this.generation;
-    this.worker = child; this.state = { ...initialStudyStatus(), phase: "starting", message: `正在启动${studyPlatformNames[this.platform]}${options?.background ? "后台页面" : "学习窗口"}`, startedAt: Date.now(), courseName: options?.course?.name || "" };
+    this.invalidatePosition();
+    const startedAt = Date.now();
+    const operation = options?.operation ?? "play";
+    this.worker = child; this.state = { ...initialStudyStatus(), phase: "starting", message: `正在启动${studyPlatformNames[this.platform]}${options?.background ? "后台页面" : "学习窗口"}`, startedAt, operation, courseName: options?.course?.name || "" };
     let stderrRecorded = false;
     child.stderr?.on('data', () => {
       if (!stderrRecorded) this.diagnostics?.record(this.platform, 'worker-stderr', { stage: this.state.phase });
       stderrRecorded = true; // Never persist raw stderr: it may contain session URLs.
     });
-    const startup = setTimeout(() => { if (this.worker === child && this.state.phase === "starting") { this.state.phase = "failed"; this.state.message = "自动学习启动超时，请检查登录或浏览器后重试"; this.diagnostics?.record(this.platform, 'startup-timeout'); this.attention(); child.kill("SIGTERM"); } }, 120000);
-    this.diagnostics?.record(this.platform, 'study-start', { facts: { background: options?.background === true, operation: options?.operation ?? 'play' } });
+    const startupTimeout = this.platform === "unipus" ? 180_000 : 120_000;
+    const startup = setTimeout(() => { if (this.worker === child && this.state.phase === "starting") { this.state.phase = "failed"; this.state.message = "自动学习启动超时，请检查登录或浏览器后重试"; this.diagnostics?.record(this.platform, 'startup-timeout'); this.attention(); child.kill("SIGTERM"); } }, startupTimeout);
+    this.diagnostics?.record(this.platform, 'study-start', { facts: { background: options?.background === true, operation, closeAfterMinutes: options?.closeAfterMinutes ?? 0 } });
     child.on("message", (message: any) => {
       if (this.worker !== child) return;
       if (message.diagnostic) this.diagnostics?.record(this.platform, message.diagnostic.event, message.diagnostic);
+      if (message.modelDelta) {
+        if (applyModelUpdate(this.state, message.modelDelta)) {
+          this.state.heartbeatAt = Date.now();
+          if (!this.savedPosition) this.savePosition(options?.course);
+        }
+        return;
+      }
       if (message.status && this.state.phase !== "stopping") {
         const needsAttention = this.state.phase !== message.status.phase && ["paused", "failed"].includes(message.status.phase);
         if (this.state.phase !== message.status.phase) this.diagnostics?.record(this.platform, 'study-phase', { stage: message.status.phase });
-        this.state = { ...message.status, courseName: message.status.courseName || options?.course?.name || "", operation: options?.operation ?? "play", heartbeatAt: Date.now() }; if (this.state.phase !== "starting") clearTimeout(startup);
-        const progress = this.state.progress;
-        if (options?.course && options.operation !== 'keep-open' && progress?.chapterId && (progress.courseKey === options.course.key || this.platform === 'unipus' && progress.course === options.course.name)) { try { this.remember?.(options.course.key, progress); } catch { this.diagnostics?.record(this.platform, 'study-position-failed'); } }
+        this.state = { ...message.status, courseName: message.status.courseName || options?.course?.name || "", operation, heartbeatAt: Date.now() }; if (this.state.phase !== "starting") clearTimeout(startup);
+        this.savePosition(options?.course);
         if (needsAttention) this.attention();
       }
     });
     child.on("error", () => { if (this.worker !== child) return; this.diagnostics?.record(this.platform, 'worker-error'); this.state.phase = "failed"; this.state.message = "无法启动自动学习进程"; this.attention(); });
     child.on("exit", (code, signal) => {
-      this.diagnostics?.record(this.platform, 'study-exit', { facts: { code, signal } });
       clearTimeout(startup);
       if (this.worker !== child) return;
+      this.invalidatePosition();
+      const phase = this.state.phase;
+      const elapsedMs = Math.max(0, Date.now() - startedAt);
+      const beforeDeadline = this.deadline !== null && Date.now() < this.deadline;
+      const unplannedKeepOpenExit = this.platform === 'unipus' && operation === 'keep-open' && ['starting', 'running', 'paused'].includes(phase);
+      this.diagnostics?.record(this.platform, 'study-exit', { stage: phase, ...(unplannedKeepOpenExit ? { reason: 'unplanned-exit' } : {}), facts: { code, signal, operation, elapsedMs, beforeDeadline } });
       clearTimeout(this.closeTimer);
       this.worker = undefined; this.deadline = null;
-      if (!["completed", "failed", "stopped"].includes(this.state.phase)) {
-        const failed = code !== 0 && this.state.phase !== 'stopping';
+      if (unplannedKeepOpenExit) {
+        this.state.phase = 'failed';
+        this.state.message = beforeDeadline ? '保活进程提前退出，未到设定关闭时间' : '保活进程退出，未执行定时关闭';
+        this.attention();
+      } else if (!["completed", "failed", "stopped"].includes(phase)) {
+        const failed = code !== 0 && phase !== 'stopping';
         this.state.phase = failed ? 'failed' : 'stopped';
         this.state.message = failed ? '学习进程异常退出，请导出系统日志查看诊断' : '自动学习进程已退出';
         if (failed) this.attention();
@@ -63,6 +109,7 @@ export class StudyManager {
   async showWindow() {
     const child = this.worker;
     if (!child?.connected || this.state.phase === 'stopping') throw new Error('当前没有可打开的运行窗口');
+    if (this.platform === 'unipus' && this.state.phase === 'starting') throw new Error('U校园课程正在加载，请等待启动完成后打开运行窗口');
     const requestId = crypto.randomUUID();
     return new Promise<{ ok: true }>((resolve, reject) => {
       const cleanup = () => { clearTimeout(timer); child.off('message', receive); child.off('exit', exited); };
@@ -135,7 +182,9 @@ export class StudyManager {
     if (this.navigating) throw new Error("正在切换章节，请稍后操作");
     if (!this.worker?.connected) throw new Error("当前没有自动学习任务");
     if (this.state.phase === "starting" || this.state.phase === "stopping") throw new Error("任务正在启动或停止，请稍后操作");
-    this.worker.send({ action }); this.state.phase = action === "pause" ? "paused" : "running";
+    this.worker.send({ action });
+    if (this.platform === 'unipus' && action === 'resume') return this.status();
+    this.state.phase = action === "pause" ? "paused" : "running";
     this.state.message = action === "pause" ? "正在暂停" : "正在继续";
     return this.status();
   }

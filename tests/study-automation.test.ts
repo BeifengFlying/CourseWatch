@@ -72,15 +72,32 @@ it('提交期间换题暂停，验证码及考试不能穷举，取消立即停�
  await videoQuiz('single');const c=new AbortController();c.abort();await expect(solveVideoQuizzes(page,new Map(),c.signal,()=>{})).rejects.toThrow();
  expect(await page.locator('body').getAttribute('data-attempts')).toBeNull();
 });
-it('U校园保活按间隔发活动，普通超时提示自动确认，不提交答案或构造网络心跳',async()=>{
+it('U校园保活每分钟模拟连点器点击，普通超时提示自动确认，不提交答案或构造网络心跳',async()=>{
  let requests=0;page.on('request',()=>requests++);
  await page.goto('https://ucontent.unipus.cn/course/#/reading');
  await page.setContent(`<div role="dialog">长时间未操作，是否继续学习？<button onclick="this.parentElement.remove()">继续学习</button></div><button onclick="document.body.dataset.submitted='yes'">提交</button><video data-coursewatch-played="true"></video>`);
- await page.evaluate(()=>document.body.addEventListener('mousemove',()=>document.body.dataset.moves=String(Number(document.body.dataset.moves||0)+1)));
+ await page.evaluate(()=>{for(const type of ['mousemove','mousedown','mouseup','click'])document.addEventListener(type,event=>{if(event.target===document.body)document.body.dataset[type]=String(Number(document.body.dataset[type]||0)+1);});});
  const initial=requests;expect(await keepUnipusActive(page,undefined,0)).toBe(true);expect(await page.locator('[role=dialog]').count()).toBe(0);
  expect(await page.locator('video').getAttribute('data-coursewatch-played')).toBeNull();
- const count=await page.locator('body').getAttribute('data-moves');expect(await keepUnipusActive(page,undefined,1000)).toBe(false);expect(await page.locator('body').getAttribute('data-moves')).toBe(count);
- expect(await keepUnipusActive(page,undefined,299999)).toBe(false);expect(await keepUnipusActive(page,undefined,300000)).toBe(true);expect(requests).toBe(initial);expect(await page.locator('body').getAttribute('data-submitted')).toBeNull();await releaseUnipusActivity(page);
+ const count=await page.locator('body').getAttribute('data-mousemove');expect(await keepUnipusActive(page,undefined,1000)).toBe(false);expect(await page.locator('body').getAttribute('data-mousemove')).toBe(count);
+ expect(await keepUnipusActive(page,undefined,59999)).toBe(false);expect(await page.locator('body').getAttribute('data-mousemove')).toBe(count);
+ expect(await keepUnipusActive(page,undefined,60000)).toBe(true);
+ for(const type of ['mousemove','mousedown','mouseup','click'])expect(await page.locator('body').getAttribute(`data-${type}`)).toBe('2');
+ expect(requests).toBe(initial);expect(await page.locator('body').getAttribute('data-submitted')).toBeNull();await releaseUnipusActivity(page);
+});
+it('U校园保活识别长时间未操作提示容器并点击唯一确定按钮',async()=>{
+ await page.goto('https://ucontent.unipus.cn/course/#/reading');
+ await page.setContent(`<div class="notice-wrap"><p>由于你长时间未操作，请点确定继续使用。</p><button id="_mask_notice_id_1" onclick="this.closest('div').remove()">确定</button></div>`);
+ expect(await keepUnipusActive(page,undefined,0)).toBe(true);
+ expect(await page.locator('p').count()).toBe(0);
+ await releaseUnipusActivity(page);
+});
+it('U校园保活识别长时间未点击提示并自动继续',async()=>{
+ await page.goto('https://ucontent.unipus.cn/course/#/reading');
+ await page.setContent(`<div role="dialog">长时间未点击，请点击确定继续学习<button onclick="this.parentElement.remove()">确定</button></div>`);
+ expect(await keepUnipusActive(page,undefined,0)).toBe(true);
+ expect(await page.locator('[role=dialog]').count()).toBe(0);
+ await releaseUnipusActivity(page);
 });
 it('U校园保活不确认身份验证，不碰未知继续按钮；取消不产生活动',async()=>{
  await page.goto('https://ucontent.unipus.cn/course/#/reading');
@@ -92,17 +109,18 @@ it('U校园保活不确认身份验证，不碰未知继续按钮；取消不产
 it('U校园后台保活和超时继续只在页面内发事件，不移动浏览器鼠标或置前窗口',async()=>{
  await page.goto('https://ucontent.unipus.cn/course/#/reading');
  await page.setContent(`<div class="reading-content">阅读内容</div><div role="dialog">长时间未操作，是否继续学习？<button onclick="this.parentElement.remove()">继续学习</button></div>`);
- await page.evaluate(()=>{document.body.dataset.moves='0';document.body.dataset.downs='0';document.addEventListener('mousemove',()=>document.body.dataset.moves=String(Number(document.body.dataset.moves)+1));document.addEventListener('mousedown',()=>document.body.dataset.downs=String(Number(document.body.dataset.downs)+1));});
+ await page.evaluate(()=>{document.body.dataset.moves='0';document.body.dataset.downs='0';document.body.dataset.clicks='0';document.addEventListener('mousemove',event=>{if(event.target===document.body)document.body.dataset.moves=String(Number(document.body.dataset.moves)+1);});document.addEventListener('mousedown',event=>{if(event.target===document.body)document.body.dataset.downs=String(Number(document.body.dataset.downs)+1);});document.addEventListener('click',event=>{if(event.target===document.body)document.body.dataset.clicks=String(Number(document.body.dataset.clicks)+1);});});
  const move=vi.spyOn(page.mouse,'move').mockRejectedValue(new Error('保活不得移动浏览器鼠标'));
  const front=vi.spyOn(page,'bringToFront').mockRejectedValue(new Error('保活不得置前窗口'));
  const cdp=vi.spyOn(page.context(),'newCDPSession').mockRejectedValue(new Error('保活不得模拟窗口焦点'));
  try {
   expect(await keepUnipusActive(page,undefined,0)).toBe(true);
   expect(await page.locator('[role=dialog]').count()).toBe(0);
-  expect(await keepUnipusActive(page,undefined,299999)).toBe(false);
-  expect(await keepUnipusActive(page,undefined,300000)).toBe(true);
+  expect(await keepUnipusActive(page,undefined,59999)).toBe(false);
+  expect(await keepUnipusActive(page,undefined,60000)).toBe(true);
   expect(await page.locator('body').getAttribute('data-moves')).toBe('2');
-  expect(await page.locator('body').getAttribute('data-downs')).toBe('0');
+  expect(await page.locator('body').getAttribute('data-downs')).toBe('2');
+  expect(await page.locator('body').getAttribute('data-clicks')).toBe('2');
   expect(move).not.toHaveBeenCalled();expect(front).not.toHaveBeenCalled();expect(cdp).not.toHaveBeenCalled();
  }finally{await releaseUnipusActivity(page);move.mockRestore();front.mockRestore();cdp.mockRestore();}
 });

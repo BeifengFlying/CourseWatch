@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { APP_VERSION } from "../../../packages/contracts/src/version.js";
-import { ref, computed, onMounted, onUnmounted } from "vue";
-import { NConfigProvider, NMessageProvider } from "naive-ui";
+import { ref, computed, onMounted, onUnmounted, watch } from "vue";
+import { agendaDate } from "../lib/agenda-date";
+import { taskDone } from "../../../packages/contracts/src/agenda";
 import {
   Menu,
   LayoutDashboard,
@@ -106,13 +107,14 @@ const baseTasks = computed(() =>
     (t) => showDemo.value || t.namespace !== "local-experiment",
   ),
 );
-const pending = computed(() =>
-  baseTasks.value.filter(
-    (t) =>
-      !t.personalDone &&
-      !["submitted", "graded", "cancelled"].includes(t.sourceStatus),
-  ),
-);
+const pending = computed(() => baseTasks.value.filter(t => !taskDone(t)));
+const selectedCourse = computed(() => courses.value.find(c => c.id === courseFilter.value));
+function matchesCourse(task: Task) {
+  if (!courseFilter.value) return true;
+  const course = selectedCourse.value;
+  return course && course.platform === task.platform &&
+    course.accountId === task.accountId && course.key === taskCourseKey(task);
+}
 const dueSoon = computed(() =>
   pending.value.filter(
     (t) =>
@@ -130,7 +132,7 @@ const filtered = computed(() =>
   baseTasks.value
     .filter(
       (t) =>
-        (!courseFilter.value || courses.value.some(c => c.id === courseFilter.value && c.platform === t.platform && c.accountId === t.accountId && c.key === taskCourseKey(t))) &&
+        matchesCourse(t) &&
         (platformFilter.value === "all" ||
           platformFilter.value === t.platform) &&
         (!search.value ||
@@ -138,7 +140,7 @@ const filtered = computed(() =>
             .toLowerCase()
             .includes(search.value.toLowerCase())) &&
         (filter.value === "all" ||
-          (filter.value === "pending" && pending.value.includes(t)) ||
+          (filter.value === "pending" && !taskDone(t)) ||
           (filter.value === "homework" && t.type === "homework") ||
           (filter.value === "exam" && t.type === "exam") ||
           (filter.value === "done" &&
@@ -147,20 +149,9 @@ const filtered = computed(() =>
     )
     .slice(0, view.value === "overview" ? 6 : 500),
 );
-const unread = computed(
-  () => notifications.value.filter((n) => !n.read_at).length,
-);
+const unread = computed(() => health.value.unreadCount ?? notifications.value.filter(n => !n.read_at).length);
 const date = (n: number | undefined | null) =>
-  n
-    ? new Intl.DateTimeFormat("zh-CN", {
-        month: "2-digit",
-        day: "2-digit",
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: false,
-        timeZone: "Asia/Shanghai",
-      }).format(n)
-    : "尚未检查";
+  n ? agendaDate(n) : "尚未检查";
 const left = (t: Task) => {
   if (t.personalDone) return "个人已完成";
   if (t.deadline.kind === "none") return "无截止时间";
@@ -197,7 +188,17 @@ function notify(s: string) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => (toast.value = ""), 4500);
 }
-async function refresh() {
+// Timer ticks share the current read. Mutations and panel changes need a
+// subsequent snapshot, even when a previous read is still in flight.
+let loading: Promise<void> | undefined;
+function refresh(): Promise<void> {
+  if (loading) return loading.then(poll);
+  return poll();
+}
+function poll() {
+  return loading ??= loadState().finally(() => { loading = undefined; });
+}
+async function loadState() {
   if (!auth.get()) {
     paired.value = false;
     return;
@@ -207,9 +208,9 @@ async function refresh() {
       api("health"),
       api("platforms"),
       api("tasks?limit=500"),
-      api("notifications"),
-      api("history"),
-      api("logs"),
+      view.value === "notifications" ? api("notifications") : null,
+      view.value === "history" ? api("history") : null,
+      view.value === "logs" ? api("logs") : null,
       api("settings"),
       api("courses"),
     ]);
@@ -220,9 +221,9 @@ async function refresh() {
     const pendingCourse = courses.value.find(c => c.status === "pending" && !promptedCourses.has(c.platform));
     if (pendingCourse) { promptedCourses.add(pendingCourse.platform); view.value = "platforms"; }
     totalTasks.value = t.total;
-    notifications.value = n.items;
-    history.value = hi.items;
-    logs.value = l.items;
+    if (n) notifications.value = n.items;
+    if (hi) history.value = hi.items;
+    if (l) logs.value = l.items;
     if (!busy.value && !settingsDirty.value) settings.value = s;
     connected.value = true;
     paired.value = true;
@@ -300,21 +301,29 @@ function toggleTheme() {
   dark.value = !dark.value;
   localStorage.setItem("coursewatch-theme", dark.value ? "dark" : "light");
 }
-onMounted(() => {
-  refresh();
+watch(view, current => {
+  if (["notifications", "history", "logs"].includes(current)) void refresh();
+});
+function updatePolling() {
+  clearInterval(refreshTimer);
+  if (document.hidden) return;
+  void poll();
   refreshTimer = setInterval(() => {
-    if (!document.hidden && !busy.value) refresh();
+    if (!busy.value) void poll();
   }, 15000);
+}
+onMounted(() => {
+  document.addEventListener("visibilitychange", updatePolling);
+  updatePolling();
 });
 onUnmounted(() => {
+  document.removeEventListener("visibilitychange", updatePolling);
   clearInterval(refreshTimer);
   clearTimeout(toastTimer);
 });
 </script>
 <template>
-  <NConfigProvider
-    ><NMessageProvider
-      ><div class="app" :class="{ dark }">
+  <div class="app" :class="{ dark }">
         <aside class="sidebar" :class="{ 'menu-open': mobileMenu }">
           <a class="brand" href="#" @click.prevent="view = 'overview'"
             ><span class="brand-icon"><img src="/coursewatch.png" width="34" height="34" alt="" /></span
@@ -1125,7 +1134,5 @@ onUnmounted(() => {
             <Check :size="17" />{{ toast }}
           </div></Transition
         >
-      </div></NMessageProvider
-    ></NConfigProvider
-  >
+  </div>
 </template>

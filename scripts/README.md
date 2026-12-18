@@ -3,6 +3,11 @@
 | 用途 | 入口 |
 | --- | --- |
 | macOS 打包 | `npm run build:mac` → `build-macos.ts`，运行时辅助为 `macos-runtime.ts` |
+| macOS 可选压缩镜像 | 标准打包后执行 `node scripts/compact-macos.mjs arm64`，保留原镜像和校验文件，另生成 HFS+ 镜像 |
+| macOS 精简运行时镜像 | 标准打包后执行 `node scripts/compact-macos.mjs arm64 --lean`，在副本上去除本地符号、重签并复测，输出 `-lean-hfs.dmg` |
+| 轮询与流式消息开销 | `node scripts/measure-polling.mjs`，可选 macOS 进程能耗采样见[复测方法](../docs/verification/ENERGY-2026-12-18.md) |
+| 服务性能测量 | `npm run build:server` 后执行 `node scripts/measure-core.mjs`、`node scripts/measure-service.mjs`，使用临时数据库 |
+| 网页轮询检查 | `npm run build` 后执行 `node scripts/check-web-polling.mjs`，检查按需加载、隐藏与恢复及旧图标地址 |
 | Windows 打包 | `npm run build:win` → `build-windows.ts`，图标为 `build-windows-icon.ps1` |
 | 包内运行检查 | `check-desktop-bundle.mjs`，由两端打包脚本调用 |
 | Windows 后台生命周期 | `check-windows-lifecycle.mjs`，由 Windows 打包脚本调用 |

@@ -1,6 +1,6 @@
 import { z } from "zod";
 export const STUDY_NOTICE_VERSION = "2026-11-15.1";
-export const UNIPUS_STUDY_NOTICE_VERSION = "2026-11-15.u1";
+export const UNIPUS_STUDY_NOTICE_VERSION = "2026-12-15.u1";
 export const STUDY_ACCEPTANCE_TEXT = "已阅读并理解用途、自动操作、数据发送及保留说明；仅用于技术实现验证与参考，不用于其他目的。超出该范围使用的后果由使用者依法承担，法律规定不能免除的责任不受影响。";
 export type StudyPlatform = "chaoxing" | "unipus";
 export const studyPlatformNames = { chaoxing: "学习通", unipus: "U校园" } as const;
@@ -64,6 +64,8 @@ export interface StudyProgress {
   documents: { current: number | null; total: number | null }[];
 }
 export interface StudyPosition { chapterId: string; chapter: string; tabId?: string; observedAt: number; }
+export interface OfficialStudyDuration { seconds: number; observedAt: number; }
+export interface OfficialStudyDurationResult { reading: OfficialStudyDuration | null; stale: boolean; error?: string; }
 export interface StudyStatus {
   phase: StudyPhase; message: string; startedAt: number | null; requests: number;
   inputTokens: number; outputTokens: number; answers: StudyAnswer[];
@@ -72,6 +74,7 @@ export interface StudyStatus {
   modelActivity?: { question: number; total: number; phase: "requesting" | "thinking" | "answering" | "completed" | "interrupted"; reasoning: string; answer: string; updatedAt: number };
   operation?: StudyStart["operation"]; closeAt?: number | null; heartbeatAt?: number;
   courseName?: string;
+  loginRequired?: 'portal' | 'content';
   navigation?: { previous: boolean; next: boolean };
   timing?: { mediaSeconds: number; readingSeconds: number; targetSeconds: number };
 }

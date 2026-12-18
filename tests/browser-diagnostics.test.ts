@@ -79,3 +79,21 @@ it('开发进程通过 tsx 读取章节和页面诊断时，浏览器回调不�
   const {stdout} = await promisify(execFile)(process.execPath,['--import','tsx','--input-type=module','--eval',script],{cwd:process.cwd(),timeout:15000});
   expect(JSON.parse(stdout)).toEqual({chapters:1,complete:true,nodes:1});
 },20000);
+
+it('同一网络失败在 60 秒窗口内只记录一条，避免离线重试占满诊断日志', async () => {
+  const context = await browser.newContext();
+  const events: {event:string,facts?:Record<string,unknown>}[] = [];
+  const report = (event:string,_stage:string,_reason?:string,facts?:Record<string,string|number|boolean|null>) => events.push({event,facts:facts ?? undefined});
+  watchBrowserDiagnostics(context, report);
+  try {
+    await context.route('**/*', route => route.fulfill({contentType:'text/html; charset=utf-8',body:'<script>for(let i=0;i<4;i+=1)setTimeout(()=>fetch("/poll").catch(()=>{}),i*20)</script>'}));
+    await context.route('**/poll', route => route.abort('connectionclosed'));
+    const page = await context.newPage();
+    await page.goto('https://ucontent.unipus.cn/course/offline');
+    await page.waitForTimeout(400);
+    const failures = events.filter(entry => entry.event === 'request-failed');
+    expect(failures).toHaveLength(1);
+    expect(failures[0].facts).toMatchObject({host:'ucontent.unipus.cn',networkError:'ERR_CONNECTION_CLOSED',type:'fetch',method:'GET'});
+    expect(failures[0].facts).not.toHaveProperty('repeated');
+  } finally { await context.close(); }
+});

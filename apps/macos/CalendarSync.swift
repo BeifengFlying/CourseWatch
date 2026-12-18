@@ -7,7 +7,7 @@ final class CourseWatchCalendarSync {
     private let store = EKEventStore()
     private let defaults = UserDefaults.standard
     private var applying = false
-    private var appliedRevision: String?
+    private(set) var appliedRevision: String?
     private var calendarKey = "CourseWatch.iCloudCalendar"
     private var entriesKey = "CourseWatch.iCloudEntries"
 

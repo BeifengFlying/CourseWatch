@@ -2,6 +2,13 @@ import { BrowserUnavailableError } from "../../adapters/src/browser.js";
 // Only our own actionable errors can be shown verbatim. Browser errors can
 // contain authenticated URLs, filesystem paths and page content.
 export class StudyError extends Error {}
+export class UnipusLoginRequired extends StudyError {
+  constructor(readonly scope: 'portal' | 'content', options?: ErrorOptions) {
+    super(scope === 'portal'
+      ? 'U校园门户需要登录，请在平台设置中完成登录'
+      : 'U校园课程内容页需要重新登录，请打开运行窗口处理', options);
+  }
+}
 export type StudyFailureStage = "questions" | "model" | "fill" | "submit" | 'settings' | 'session' | 'browser' | 'course' | 'running';
 export function studyFailureMessage(error: unknown, stage: StudyFailureStage): string {
   if (error instanceof BrowserUnavailableError) return error.message;

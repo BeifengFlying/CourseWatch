@@ -35,6 +35,9 @@ export class Store {
  CREATE TABLE IF NOT EXISTS clients(hash TEXT PRIMARY KEY,origin TEXT NOT NULL,created_at INTEGER NOT NULL);
  CREATE INDEX IF NOT EXISTS tasks_account ON tasks(platform,account_id);
  CREATE INDEX IF NOT EXISTS reminders_due ON reminders(due_at);
+ CREATE INDEX IF NOT EXISTS reminders_task ON reminders(task_id);
+ CREATE INDEX IF NOT EXISTS outbox_task_kind ON outbox(task_id,kind);
+ CREATE INDEX IF NOT EXISTS outbox_unread ON outbox(id) WHERE read_at IS NULL AND COALESCE(error,'')!='平台已停用';
  CREATE INDEX IF NOT EXISTS history_at ON history(at DESC);
  CREATE INDEX IF NOT EXISTS outbox_pending ON outbox(delivered_at,next_attempt);
  CREATE TABLE IF NOT EXISTS notification_deliveries(outbox_id INTEGER NOT NULL,channel TEXT NOT NULL,target TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'pending',attempts INTEGER NOT NULL DEFAULT 0,next_attempt INTEGER NOT NULL DEFAULT 0,accepted_at INTEGER,error TEXT,PRIMARY KEY(outbox_id,channel,target));
@@ -55,6 +58,9 @@ export class Store {
   }
   all<T>(sql: string, ...args: any[]): T[] {
     return this.prepare(sql).all(...args) as T[];
+  }
+  first<T>(sql: string, ...args: unknown[]): T | undefined {
+    return this.prepare(sql).get(...args) as T | undefined;
   }
   run(sql: string, ...args: any[]) {
     return this.prepare(sql).run(...args);

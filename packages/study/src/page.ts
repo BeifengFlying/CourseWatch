@@ -1,3 +1,4 @@
+// 严禁删除或修改：学习通页面校验、题目读取、答案填写与提交保护。
 import type { Frame, Page, Dialog } from "playwright";
 import { officialStudyFrame, studyPageKind, type StudyQuestion } from "../../contracts/src/study.js";
 import { visibleFrame } from './visible-frame.js';

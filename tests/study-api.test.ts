@@ -13,6 +13,34 @@ beforeEach(async () => {
   headers = { host: "127.0.0.1:17321", authorization: `Bearer ${pair.json().token}` };
 });
 afterEach(async () => { await server.app.close(); rmSync(dir, { recursive: true, force: true }); });
+it('官网学时仅读取已选教程，合并并发请求，失败保留上次成功读数', async () => {
+ const { CourseCatalogManager } = await import('../packages/study/src/catalog-manager.js');
+ const { writeFileSync } = await import('node:fs');
+ const platform = server.store.get<any>('platform:unipus', {});
+ server.engine.rememberCourse('unipus', platform.accountId, 'resource:test', '模拟教程');
+ const course = server.engine.courses().find(c => c.platform === 'unipus')!;
+ server.engine.selectCourses('unipus', platform.accountId, [course.id]);
+ const url = '/api/study/unipus/official-duration?courseId=' + course.id;
+ const reading = { seconds: 0, observedAt: Date.now() };
+ const read = vi.spyOn(CourseCatalogManager.prototype, 'read').mockResolvedValue({ items: [], issues: [], officialDuration: reading });
+ const now = vi.spyOn(Date, 'now');
+ try {
+  expect((await server.app.inject({ url, headers })).json()).toMatchObject({ reading: null, stale: true });
+  expect(read).not.toHaveBeenCalled();
+  writeFileSync(join(dir, 'unipus.encrypted'), 'fixture');
+  for (const result of await Promise.all([server.app.inject({ url, headers }), server.app.inject({ url, headers })])) {
+   expect(result.json()).toEqual({ reading, stale: false });
+   expect(result.headers['cache-control']).toBe('no-store');
+  }
+  expect(read).toHaveBeenCalledExactlyOnceWith(dir, 'unipus', [expect.objectContaining({ id: course.id })], true);
+  now.mockReturnValue(reading.observedAt + 60000);
+  read.mockRejectedValue(new Error('官网暂未返回时长'));
+  expect((await server.app.inject({ url, headers })).json()).toEqual({ reading, stale: true, error: '官网暂未返回时长' });
+  expect(read).toHaveBeenCalledTimes(2);
+  server.engine.selectCourses('unipus', platform.accountId, []);
+  expect((await server.app.inject({ url, headers })).statusCode).toBe(400);
+ } finally { now.mockRestore(); read.mockRestore(); }
+});
 it('播放模式读取已配置的 API；运行中可保存新设置，当前任务仍使用启动配置', async () => {
  const { StudyManager } = await import('../packages/study/src/manager.js');
  const { writeFileSync, mkdirSync, existsSync } = await import('node:fs');

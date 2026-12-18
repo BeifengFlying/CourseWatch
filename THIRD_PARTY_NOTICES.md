@@ -1,6 +1,6 @@
 # 第三方软件与素材
 
-CourseWatch 0.2.36 基于 [Apache-2.0](LICENSE) 及[项目补充约定](TERMS.md)发行，新增项目约定统一写入 TERMS，标准 LICENSE 原文保持不变。第三方组件、素材及平台内容继续适用各自许可，不因本项目条款变更而重新许可。具体版本以 `package-lock.json`、随包 `DEPENDENCIES.txt` 和 `UI-LICENSES/INDEX.txt` 为准；本表不是全部传递依赖的许可证全文。
+CourseWatch 原创内容（含历史版本）适用 [GPL-3.0-only](LICENSE)，见[历史版本授权声明](docs/legal/HISTORICAL_RELICENSING.md)。既有授权继续有效；第三方组件、素材及平台内容仍适用各自条款。具体版本以 `package-lock.json`、随包 `DEPENDENCIES.txt` 和 `UI-LICENSES/INDEX.txt` 为准；本表不是全部传递依赖的许可证全文。
 
 ## macOS 包内的软件
 
@@ -23,7 +23,7 @@ Windows 复用上述 Node、后台、界面和浏览器组件，对应文件位�
 
 Microsoft Edge WebView2 Runtime 使用微软相应条款，不能由本项目重新许可。安装程序在需要时调用微软官方引导程序下载运行时，打包时检查引导程序的 Authenticode 签名；该检查不代表本项目已取得额外再分发权利。Windows 系统 API 不作为项目原创内容授权。Inno Setup 用于构建安装程序，其许可及安装器分发条件仍适用。
 
-## 历史带浏览器包的额外核查
+## 浏览器的额外核查
 
 本节仅适用于历史附带浏览器的安装包。从构建 26 起，所有新安装包不包含浏览器二进制；用户安装的浏览器仍适用其原有条款，应用仍须保留 Playwright 及其他包内组件的许可说明。
 
@@ -37,7 +37,7 @@ Microsoft Edge WebView2 Runtime 使用微软相应条款，不能由本项目重
 
 平台名称、图标及平台页面内容属于各自权利人；图标来源见 [平台图标来源](apps/extension/public/platforms/README.md)，打包时另存为 `PLATFORM_ASSET_SOURCES.md`。这些标识用于识别对应网站，不表示平台授权、合作或推荐本软件。来源记录和权利归属声明不等于获得再分发许可。
 
-目前尚未确认平台图标的完整再分发依据，以及部分界面传递依赖缺少的原始许可文本。当前待办和证据范围见[分发许可核查](docs/legal/RELEASE_LICENSE_REVIEW.md)。第三方内容不能由本项目单方面改为 本项目许可或补充约定，也不能以“侵权联系删除”替代事前授权核查。
+目前尚未确认平台图标的完整再分发依据，以及部分界面传递依赖缺少的原始许可文本。当前待办和证据范围见[分发许可核查](docs/legal/RELEASE_LICENSE_REVIEW.md)。第三方内容不能由本项目单方面改为 GPLv3，也不能以“侵权联系删除”替代事前授权核查。
 
 ## 教学平台采集参考
 

@@ -1,9 +1,12 @@
+// 严禁删除或修改：U校园页面校验、媒体播放、题目读取与提交保护。
 import type { Page, Frame, Dialog } from "playwright";
 import { unipusPageKind, unipusStudyFrame, validateStudyAnswer, type StudyQuestion, type StudyProgress } from "../../contracts/src/study.js";
 import type { ActivitySample } from "./timing.js";
 import { unipusChoiceSelector, unipusQuestionSelector, unipusQuestionSnapshot } from './unipus-questions.js';
 import { unipusDirectorySnapshot } from './unipus-directory.js';
 import { visibleFrame } from './visible-frame.js';
+import { UnipusLoginRequired } from './errors.js';
+import { unipusPasswordForm } from './unipus-launch.js';
 const examWords = /考试|测评|期中|期末|\bexam\b|assessment/i;
 export async function dismissUnipusLearningNotice(frame: Frame) {
   if (!unipusStudyFrame(frame.url())) return;
@@ -23,11 +26,14 @@ export async function unipusFrames(page: Page, allowIdleConfirmation = false): P
   if (page.isClosed()) throw new Error("U校园窗口已关闭");
   const top = new URL(page.url()), kind = unipusPageKind(page.url());
   if (kind === "exam") throw new Error("考试或测评页面不在自动学习范围内");
-  if (kind === "login") throw new Error("U校园登录已失效，请在官方窗口处理");
+  if (kind === "login" || page.frames().some(frame => unipusPageKind(frame.url()) === 'login')) {
+    if (await unipusPasswordForm(page)) throw new UnipusLoginRequired('content');
+    throw new Error('U校园内容页认证尚未完成，请打开运行窗口核对');
+  }
   if (top.protocol !== "https:" || top.username || top.password || top.port || !['uai.unipus.cn', 'ucontent.unipus.cn'].includes(top.hostname)) return [];
   for (const frame of page.frames()) {
     const frameKind = unipusPageKind(frame.url());
-    if (frameKind === 'exam' || frameKind === 'login') throw new Error("页面包含考试、测评或登录窗口，请手动处理");
+    if (frameKind === 'exam') throw new Error("页面包含考试或测评，请手动处理");
   }
   const frames = page.frames().filter(f => unipusStudyFrame(f.url())).slice(0, 30);
   for (const frame of [page.mainFrame(), ...frames.filter(f => f !== page.mainFrame())]) {
@@ -35,7 +41,7 @@ export async function unipusFrames(page: Page, allowIdleConfirmation = false): P
     if (blocked) throw new Error("平台要求人工验证，请在官方窗口处理后继续");
     await dismissUnipusLearningNotice(frame);
     const dialogs = await frame.locator('[role="dialog"]:visible,.el-dialog:visible,.modal:visible,.ant-modal:visible').allTextContents();
-    if (dialogs.some(text => /人脸|验证码|验证身份|身份验证|安全验证|本人|认证|captcha/i.test(text) || !allowIdleConfirmation && /长时间未操作|继续学习|长时间未学习|学习超时|学习已暂停/.test(text))) throw new Error("平台要求本人确认或验证，请手动处理后继续");
+    if (dialogs.some(text => /人脸|验证码|验证身份|身份验证|安全验证|本人|认证|captcha/i.test(text) || !allowIdleConfirmation && /长时间未操作|长时间未点击|请点确定继续使用|继续学习|长时间未学习|学习超时|学习已暂停/.test(text))) throw new Error("平台要求本人确认或验证，请手动处理后继续");
     const headings = await frame.locator('h1:visible,h2:visible,.page-title:visible,.paper-title:visible,.task-type:visible').allTextContents();
     if (headings.some(text => examWords.test(text))) throw new Error("考试或测评页面不在自动学习范围内");
   }

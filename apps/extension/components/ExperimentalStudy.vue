@@ -7,15 +7,22 @@ import StudyChapterList from "./StudyChapterList.vue";
 import { useAgreementReading } from "../lib/useAgreementReading";
 import { studyDrafts } from "../lib/study-drafts";
 import { exportSystemLogs } from '../lib/diagnostics';
-import { StudyConfig, STUDY_ACCEPTANCE_TEXT, studyNoticeVersion, studyPlatformNames, initialStudyStatus, type StudyStatus, type StudyPlatform, type StudyPosition, type CourseLearningProgress } from "../../../packages/contracts/src/study";
+import { StudyConfig, STUDY_ACCEPTANCE_TEXT, studyNoticeVersion, studyPlatformNames, initialStudyStatus, type StudyStatus, type StudyPlatform, type StudyPosition, type CourseLearningProgress, type OfficialStudyDurationResult } from "../../../packages/contracts/src/study";
 const props = withDefaults(defineProps<{ mode?: "settings" | "platform"; platform?: StudyPlatform; courses?: CourseRecord[] }>(), { mode: "settings", platform: "chaoxing" });
 const name = studyPlatformNames[props.platform];
 const version = studyNoticeVersion(props.platform);
 const prefix = props.platform === "unipus" ? "study/unipus" : "study";
 const controlId = (value: string) => props.platform === "unipus" ? `study-unipus-${value}` : `study-${value}`;
 const emit = defineEmits<{ settings: [] }>();
-const operation = ref<"play" | "answers" | "keep-open">(props.platform === "unipus" ? "keep-open" : "play"), selectedCourse = ref(localStorage.getItem(`coursewatch-study-course:${props.platform}`) || ""), background = ref(true), closeAfterMinutes = ref(0);
+const operation = ref<"play" | "answers" | "keep-open">(props.platform === "unipus" ? "keep-open" : "play"), selectedCourse = ref(localStorage.getItem(`coursewatch-study-course:${props.platform}`) || ""), background = ref(true);
+// 关闭时间随平台保存：切换设置分区、关闭窗口或重新打开面板后仍沿用用户设定，未被静默重置为 30 分钟。
+const closeMinutesKey = `coursewatch-study-close-minutes:${props.platform}`;
+const storedCloseMinutes = Number(localStorage.getItem(closeMinutesKey) ?? "");
+const closeAfterMinutes = ref(Number.isInteger(storedCloseMinutes) && storedCloseMinutes >= 0 && storedCloseMinutes <= 1440 ? storedCloseMinutes : 0);
 watch(operation, mode => { if (mode === "keep-open" && closeAfterMinutes.value === 0) closeAfterMinutes.value = 30; },{immediate:true});
+watch(closeAfterMinutes, value => {
+  if (typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 1440) localStorage.setItem(closeMinutesKey, String(value));
+});
 const availableCourses = computed(() => (props.courses || []).filter(c => c.platform === props.platform && c.status === "enabled" && (props.platform !== "unipus" || c.key.startsWith("resource:"))));
 watch(availableCourses, items => { if (!items.some(c => c.id === selectedCourse.value)) selectedCourse.value = items[0]?.id || ""; }, { immediate: true });
 const selectedChapter = ref(''), runningChapter = ref('');
@@ -122,6 +129,31 @@ function acceptSkills() { if (skillRead.value && skillAccepted.value) { config.v
 async function clearSkills() { await act(async () => { await api(`${prefix}/skills/delete`, 'POST', {}); message.value = '本地 Skill 已清除'; }); }
 let statusVersion = 0;
 let disposed = false, timer: ReturnType<typeof setTimeout> | undefined;
+let durationTimer: ReturnType<typeof setTimeout> | undefined, durationVersion = 0;
+const officialDuration = ref<OfficialStudyDurationResult | null>(null), durationLoading = ref(false);
+const readTime = (at: number) => new Date(at).toLocaleString('zh-CN', { month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:false });
+const formatDuration = (seconds: number) => [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60].map(n => String(n).padStart(2, '0')).join(':');
+async function refreshOfficialDuration() {
+  if (durationTimer) clearTimeout(durationTimer);
+  if (disposed || props.platform !== 'unipus' || props.mode !== 'platform' || !selectedCourse.value) return;
+  const courseId = selectedCourse.value, version = ++durationVersion;
+  if (!document.hidden) {
+    durationLoading.value = true;
+    try {
+      const result = await api(`${prefix}/official-duration?courseId=${encodeURIComponent(courseId)}`, 'GET', undefined, 100000);
+      if (!disposed && version === durationVersion) officialDuration.value = result;
+    } catch {
+      if (!disposed && version === durationVersion) officialDuration.value = { reading: officialDuration.value?.reading ?? null, stale: true, error: '官网学时读取失败' };
+    } finally { if (version === durationVersion) durationLoading.value = false; }
+  }
+  if (!disposed && version === durationVersion) durationTimer = setTimeout(refreshOfficialDuration, 60000);
+}
+watch(selectedCourse, () => {
+  officialDuration.value = null;
+  durationLoading.value = false;
+  durationVersion++;
+  void refreshOfficialDuration();
+});
 async function act(work: () => Promise<void>) {
   if (busy.value) return;
   busy.value = true; error.value = ""; message.value = "";
@@ -193,18 +225,31 @@ async function command(action: string) {
   await act(async () => { if (action === "start") await saveSubmissionChoice(); status.value = await api(`${prefix}/${action}`, "POST", action === "start" ? { operation: operation.value, ...(props.platform === "chaoxing" && operation.value === "answers" ? {task:"quiz"} : {}), ...(selectedCourse.value ? { courseId: selectedCourse.value } : {}), background: background.value && !!selectedCourse.value, closeAfterMinutes: closeAfterMinutes.value, ...(selectedChapter.value && operation.value !== 'keep-open' ? {chapterId:selectedChapter.value} : {}) } : {}); config.value.active = ["starting", "running", "paused", "stopping"].includes(status.value.phase); if(action === "start") selectedChapter.value = ""; });
 }
 async function queryProgress() { if (busy.value) return; statusVersion++; await act(async () => { status.value = await api(`${prefix}/progress`, "POST", {}); config.value.active = ["starting", "running", "paused", "stopping"].includes(status.value.phase); }); }
-async function showWindow() { await act(async () => { await api(`${prefix}/show`, 'POST', {}); }); }
+async function showWindow() {
+  if (busy.value) return;
+  statusVersion++;
+  await act(async () => {
+    try { await api(`${prefix}/show`, 'POST', {}, 50000); }
+    finally {
+      const latest = await api(`${prefix}/status`).catch(() => undefined) as StudyStatus | undefined;
+      if (latest) {
+        status.value = latest;
+        config.value.active = ['starting', 'running', 'paused', 'stopping'].includes(latest.phase);
+      }
+    }
+  });
+}
 async function exportLogs() { await act(exportSystemLogs); }
 function clock(seconds: number) { const value = Math.floor(seconds); return `${Math.floor(value / 60)}:${String(value % 60).padStart(2, "0")}`; }
 async function clearKey() { await act(async () => { config.value = await api(`${prefix}/key/delete`, "POST", {}); apiKey.value = ""; }); }
 const canControl = computed(() => ['running', 'paused'].includes(status.value.phase));
 const mediaPercent = (current: number, duration: number) => Math.max(0, Math.min(100, current / duration * 100));
 const labels: Record<string, string> = { idle: "未启动", starting: "正在启动", running: "运行中", paused: "已暂停", stopping: "正在停止", stopped: "已停止", failed: "运行失败", completed: "本轮结束" };
-onMounted(() => { window.addEventListener("coursewatch:study-settings", settingsChanged); void act(load).finally(() => { if (!disposed) timer = setTimeout(poll, status.value.modelActivity && ["requesting","thinking","answering"].includes(status.value.modelActivity.phase) ? 350 : 2000); }); });
+onMounted(() => { window.addEventListener("coursewatch:study-settings", settingsChanged); void refreshOfficialDuration(); void act(load).finally(() => { if (!disposed) timer = setTimeout(poll, status.value.modelActivity && ["requesting","thinking","answering"].includes(status.value.modelActivity.phase) ? 350 : 2000); }); });
 onUnmounted(() => {
   panelObserver?.disconnect();
   if (props.mode === 'platform' && unsaved.value && savedConfig.value) { const {hasKey,active,...value} = config.value; studyDrafts.set(props.platform,{config:JSON.parse(JSON.stringify(value)),key:apiKey.value,skillsAccepted:skillAccepted.value}); } else if (props.mode === 'platform' && savedConfig.value) studyDrafts.delete(props.platform);
-  window.removeEventListener("coursewatch:study-settings", settingsChanged); disposed = true; if (timer) clearTimeout(timer); apiKey.value = ""; });
+  window.removeEventListener("coursewatch:study-settings", settingsChanged); disposed = true; if (timer) clearTimeout(timer); if (durationTimer) clearTimeout(durationTimer); apiKey.value = ""; });
 </script>
 <template>
   <section class="study-experiment" :class="{ 'study-platform': props.mode === 'platform' }" :aria-label="`${name}自动学习`">
@@ -220,6 +265,11 @@ onUnmounted(() => {
     <button v-if="props.mode === 'settings'" type="button" class="study-notice-link" @click="openNotice">查看用途、风险与免责声明</button>
     <template v-if="props.mode === 'platform'">
       <p v-if="!config.enabled" class="study-note">自动学习尚未开启。<button type="button" @click="emit('settings')">打开功能开关</button></p>
+      <div v-if="props.platform === 'unipus' && selectedCourse" class="study-run-meta" aria-label="官网必修学习时长">
+        <small><strong>官网必修学习时长</strong> · {{ officialDuration?.reading ? formatDuration(officialDuration.reading.seconds) : (durationLoading ? '读取中…' : '暂未读取') }}</small>
+        <small v-if="officialDuration?.reading">{{ officialDuration.stale ? '上次读数' : '读取于' }} {{ readTime(officialDuration.reading.observedAt) }}</small>
+        <small v-if="officialDuration?.error" role="status">{{ officialDuration.error }}</small>
+      </div>
       <div v-if="config.enabled" ref="workspace" class="study-workspace">
       <form v-if="config.enabled && !config.active" ref="launchPanel" class="study-launch" @submit.prevent="command('start')">
         <label>课程<select aria-label="课程" v-model="selectedCourse" :disabled="busy"><option value="">在官方窗口选择</option><option v-for="c in availableCourses" :key="c.id" :value="c.id">{{ c.name }}</option></select></label>
@@ -229,7 +279,7 @@ onUnmounted(() => {
           <label>自动关闭（分钟，0 为不设限）<input v-model.number="closeAfterMinutes" type="number" :min="operation === 'keep-open' ? 1 : 0" max="1440" required :disabled="busy" /></label>
           <label class="study-checkbox"><input v-model="background" type="checkbox" :disabled="busy || !selectedCourse" />在后台打开（需要先选择课程）</label>
         </details>
-        <p v-if="operation === 'keep-open'" class="study-note">{{ props.platform === 'unipus' ? '无需配置模型，不答题。每 5 分钟保活，到时关闭；普通超时提示自动继续，身份验证需本人处理。实际学时以官网记录为准。' : '只保留页面并定时关闭，不点击、不答题、不模拟活跃。本机倒计时不代表平台学时。' }}</p>
+        <p v-if="operation === 'keep-open'" class="study-note">{{ props.platform === 'unipus' ? '无需配置模型，不答题。每 1 分钟保活，到时关闭；普通超时提示自动继续，身份验证需本人处理。本机倒计时只用于关闭页面，不代表官网学时。' : '只保留页面并定时关闭，不点击、不答题、不模拟活跃。本机倒计时不代表平台学时。' }}</p>
         <p v-if="modelNeeded && (!config.hasKey || !savedModel)" class="study-note">生成答案需要先保存模型与 Key。<button type="button" @click="openModel">配置模型</button></p>
         <div v-if="props.platform === 'chaoxing' && operation === 'play'" class="study-test-option"><label class="study-checkbox"><input v-model="config.chapterTests" type="checkbox" :disabled="busy" />播放时处理章节测试</label><p class="study-note">关闭后跳过章节测试，继续播放课程；视频内弹题仍按原设置处理。</p></div>
         <div v-if="operation !== 'keep-open' && (props.platform !== 'chaoxing' || operation !== 'play' || config.chapterTests)" class="study-submit-option"><label class="study-checkbox"><input v-model="config.autoSubmitPractice" type="checkbox" :disabled="busy" />自动填入并提交章节练习</label><p class="study-note">{{ config.autoSubmitPractice ? '启动后按生成的答案填写并提交；作业仍需手动提交。' : '默认关闭；章节练习只生成答案，由你在官网填写并提交。' }}</p></div>
@@ -237,7 +287,7 @@ onUnmounted(() => {
       </form>
       <div v-if="config.enabled && status.phase !== 'idle'" ref="runPanel" class="study-run" :data-phase="status.phase" :aria-busy="busy">
         <div class="study-progress-heading">
-          <h4><span class="study-status-dot" aria-hidden="true" />{{ labels[status.phase] }}</h4>
+          <h4><span class="study-status-dot" aria-hidden="true" />{{ status.phase === 'paused' && status.loginRequired ? (status.loginRequired === 'content' ? '课程内容页待登录' : 'U校园门户待登录') : labels[status.phase] }}</h4>
           <button type="button" class="study-refresh" :disabled="busy" @click="queryProgress"><RefreshCw :size="14" aria-hidden="true" />{{ busy ? '正在处理…' : '查询进度' }}</button>
         </div>
         <div class="study-now" aria-label="当前学习">
@@ -272,11 +322,12 @@ onUnmounted(() => {
         <div v-if="props.platform === 'chaoxing' && config.active && status.operation === 'play'" class="study-test-option"><label class="study-checkbox"><input type="checkbox" :checked="config.chapterTests" :disabled="busy || !canControl" @change="changeRunningTests" />播放时处理章节测试</label><p class="study-note">关闭后停止当前答题并跳过后续测试；已发出的提交会先核实结果。</p></div>
         <div class="study-run-tools">
           <button v-if="status.phase === 'failed'" type="button" :disabled="busy" @click="exportLogs"><Download :size="15" aria-hidden="true" />导出系统日志</button>
-          <button v-if="config.active" type="button" :disabled="busy || status.phase === 'stopping'" @click="showWindow"><ExternalLink :size="15" aria-hidden="true" />打开运行窗口</button>
+          <button v-if="config.active" type="button" :disabled="busy || status.phase === 'stopping' || (props.platform === 'unipus' && status.phase === 'starting')" @click="showWindow"><ExternalLink :size="15" aria-hidden="true" />打开运行窗口</button>
           <button v-if="config.active" type="button" class="study-stop" :disabled="busy || status.phase === 'stopping'" @click="command('stop')"><Square :size="13" aria-hidden="true" />停止</button>
         </div>
         <div class="study-run-meta">
-          <small>{{ config.active ? '当前页面读取' : '最后一次读取' }}{{ status.progress ? ' · ' + new Date(status.progress.observedAt).toLocaleTimeString('zh-CN', { hour12: false }) : ' · 暂无进度' }}，平台记录以官网为准。</small>
+          <small v-if="props.platform === 'unipus' && status.operation === 'keep-open'">此处仅显示本机运行状态及页面进度，不代表官网学时。</small>
+          <small v-else>{{ config.active ? '当前页面读取' : '最后一次读取' }}{{ status.progress ? ' · ' + new Date(status.progress.observedAt).toLocaleTimeString('zh-CN', { hour12: false }) : ' · 暂无进度' }}，平台记录以官网为准。</small>
           <small v-if="status.closeAt">{{ new Date(status.closeAt).toLocaleTimeString('zh-CN', { hour12: false }) }} 自动关闭</small>
         </div>
         <details class="study-run-details">
@@ -291,7 +342,7 @@ onUnmounted(() => {
             <small>本机计时不能证明本人持续学习。暂停、缓冲、拖动及休眠不计入媒体时长。</small>
           </div>
           <button v-if="status.phase !== 'failed'" type="button" :disabled="busy" @click="exportLogs"><Download :size="15" aria-hidden="true" />导出系统日志</button>
-          <p class="study-note">{{ props.platform === 'chaoxing' ? '视频选择弹题穷举选项，明确判错后换下一组；播放视频时不调用模型，进入章节检测栏目后才生成答案，未配置时跳过；自动提交仍由设置控制。验证、未知题型或提交结果不明时暂停。' : '每 5 分钟保活，普通超时提示自动继续；验证或无法识别的任务会暂停。' }}可打开运行窗口处理，再点击继续。</p>
+          <p class="study-note">{{ props.platform === 'chaoxing' ? '视频选择弹题穷举选项，明确判错后换下一组；播放视频时不调用模型，进入章节检测栏目后才生成答案，未配置时跳过；自动提交仍由设置控制。验证、未知题型或提交结果不明时暂停。' : '每 1 分钟保活，普通超时提示自动继续；验证或无法识别的任务会暂停。' }}可打开运行窗口处理，再点击继续。</p>
           <p v-if="status.requests" class="study-note">本轮 {{ status.requests }} 次模型请求 · 输入 {{ status.inputTokens }}／输出 {{ status.outputTokens }} Token</p>
           <small v-if="status.heartbeatAt">状态检查 {{ new Date(status.heartbeatAt).toLocaleTimeString('zh-CN', { hour12: false }) }}</small>
           <details v-if="status.logs.length"><summary>运行记录（{{ status.logs.length }}）</summary><ol class="study-logs"><li v-for="(log, i) in status.logs" :key="i">{{ new Date(log.at).toLocaleTimeString('zh-CN', { hour12: false }) }} {{ log.message }}</li></ol></details>
@@ -350,7 +401,7 @@ onUnmounted(() => {
         <h4>联网搜索与本地保留</h4>
         <p>同一题连续两次返回空答案后，程序自动将题干及选项发送到必应（cn.bing.com）检索，再连同网页标题、链接和摘要交给模型第三次作答。搜索不发送模型 Key、平台会话、截图或本地 Skill，但搜索服务会接收查询和网络元数据。每题最多三次模型作答，失败请求和重做均可能收费。不得发送无权提供的题目、资料或个人信息；不同意该搜索行为时，不要启动模型作答。</p>
         <p>第三次仍为空时，题目、模型名称、原始回复、原因、搜索摘要及用量写入本机 study-model-logs 文件夹，不自动上传，不混入脱敏系统日志，也不会在退出后自动删除。开启本地 Skill 会向模型发送已有方法摘要。关闭功能不清除这些文件；先停止任务，再按 PRIVACY.md 清理。开启时另在本机数据库记录每个平台、每个说明版本的最近确认时间和确认文字；该记录不能证明平台授权或本人持续学习。</p>
-        <h4>暂停、停止与运行限制</h4><p>学习通保持页面模式只保留页面。U校园播放和保留页面模式在进入学习页时及之后每 5 分钟模拟鼠标活动，普通超时提示出现时自动点击继续；暂停时停止保活，验证码和身份验证需本人处理。不构造学时上报请求，但官网仍可能因播放、活动及点击产生学时或完成记录。这些记录不能证明本人实际学习，也不能据此申领成绩、学时或出勤。正常速度、原生控件和不伪造上报均不代表平台允许自动化。后台模式仍使用浏览器引擎，定时关闭受休眠及系统调度影响；软件重启不会恢复任务。</p>
+        <h4>暂停、停止与运行限制</h4><p>学习通保持页面模式只保留页面。U校园播放和保留页面模式在进入学习页时及之后每 1 分钟模拟鼠标移动和点击，普通超时提示出现时自动点击继续；暂停时停止保活，验证码和身份验证需本人处理。不构造学时上报请求，但官网仍可能因播放、活动及点击产生学时或完成记录。这些记录不能证明本人实际学习，也不能据此申领成绩、学时或出勤。正常速度、原生控件和不伪造上报均不代表平台允许自动化。后台模式仍使用浏览器引擎，定时关闭受休眠及系统调度影响；软件重启不会恢复任务。</p>
         <p>运行期间保留独立浏览器并增加资源占用。遇到验证、登录失效或无法确认的任务时暂停，需本人在官方页面处理。暂停保留窗口；停止、关闭实验开关或退出软件时关闭运行浏览器。关闭学习设置或主窗口不会停止任务。休眠、断网或进程退出可能中断运行；已向平台提交的操作或已发送到模型的数据不能通过停止操作撤回。后台重启不会自动恢复学习任务。</p>
         <h4>测试范围与责任</h4>
         <p>本功能尚未完成所有学校、页面、题型、模型服务及长时间运行的验证。软件按现状提供，不保证正确性、兼容性、适用性、持续可用性或学习效果。请备份重要数据并保留其他核对方式，发现异常立即停止。在适用法律允许的范围内，使用者承担使用风险及依法应承担的后果，软件提供方不承担因此产生的学习记录、成绩、账号限制、数据丢失、接口费用及其他损失责任。</p>

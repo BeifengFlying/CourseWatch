@@ -8,6 +8,9 @@ export async function copyDistributionDocs(root: string, destination: string) {
   const imageBase = `https://raw.githubusercontent.com/BeifengFlying/CourseWatch/v${pkg.version}/`;
   const files = [
     "LICENSE",
+    "docs/RELEASE-0.3.0.md",
+    "docs/verification/PERFORMANCE-2026-12-18.md",
+    "docs/verification/ENERGY-2026-12-18.md",
     "docs/verification/RELEASE-0.2.37.md",
     "docs/verification/WINDOWS-0.2.37.md",
     "docs/verification/AGREEMENT-READING-2026-11-16.md",
@@ -17,7 +20,7 @@ export async function copyDistributionDocs(root: string, destination: string) {
     "docs/verification/CHAOXING-LOGIN-2026-11-15.md",
     "docs/verification/UNIPUS-CHAPTERS-AND-DIAGNOSTICS-2026-11-15.md",
     "licenses/Apache-2.0.txt",
-    "licenses/CourseWatch-Noncommercial-1.0.txt",
+    "docs/legal/HISTORICAL_RELICENSING.md",
     "docs/verification/RELEASE-0.2.35.md",
     "CONTRIBUTING.md",
     "docs/legal/AUTOMATION_BOUNDARIES.md",

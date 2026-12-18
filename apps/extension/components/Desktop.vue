@@ -46,6 +46,7 @@ import {
 } from "../../../packages/contracts/src/agenda";
 import type { Schedule } from "../../../packages/contracts/src/index";
 import { api, auth } from "../lib/api";
+import { agendaDate as date } from "../lib/agenda-date";
 import { usePullRefresh } from "../lib/usePullRefresh";
 import { desktopPlatform, isDesktop as isNative, sendDesktop as native, type DesktopPreferences } from "../lib/desktop";
 import { exportSystemLogs } from '../lib/diagnostics';
@@ -93,7 +94,13 @@ function viewCourse(id: string) {
   if (!c) return;
   choose(c.platform); selectedCourse.value = id;
 }
-const entryCourse = (t: AgendaEntry) => t.task ? courses.value.find(c => c.platform === t.task!.platform && c.accountId === t.task!.accountId && c.key === taskCourseKey(t.task!)) : undefined;
+const courseIndex = computed(() => new Map(
+  courses.value.map(c => [JSON.stringify([c.platform, c.accountId, c.key]), c]),
+));
+function entryCourse({ task }: AgendaEntry) {
+  if (!task) return;
+  return courseIndex.value.get(JSON.stringify([task.platform, task.accountId, taskCourseKey(task)]));
+}
 const now = ref(Date.now());
 const tasks = ref<Task[]>([]),
   platformList = ref<any[]>([]),
@@ -384,8 +391,16 @@ const taskKinds = computed(() => {
 const filtered = computed(() => {
   const entries = matched.value.filter(t => selected.value === "schedule" || kindOf(t) === taskKind.value);
   if (selectedCourse.value || selected.value === "schedule") return entries;
-  const order = [...new Set(entries.map(t => entryCourse(t)?.id ?? "schedule"))];
-  return entries.sort((a, b) => order.indexOf(entryCourse(a)?.id ?? "schedule") - order.indexOf(entryCourse(b)?.id ?? "schedule"));
+  // Insertion order preserves both the first occurrence of each course and
+  // the existing priority order within each group.
+  const groups = new Map<string, AgendaEntry[]>();
+  for (const entry of entries) {
+    const key = entryCourse(entry)?.id ?? "schedule";
+    const group = groups.get(key);
+    if (group) group.push(entry);
+    else groups.set(key, [entry]);
+  }
+  return [...groups.values()].flat();
 });
 function moveTaskKind(event: KeyboardEvent, direction: number) {
   const parent = (event.currentTarget as HTMLElement).parentElement;
@@ -529,15 +544,6 @@ async function focusEntry(e: Event) {
   }
 }
 const unread = computed(() => health.value.unreadCount ?? notes.value.filter((n) => !n.read_at).length);
-const date = (v: number) =>
-  new Intl.DateTimeFormat("zh-CN", {
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-    timeZone: "Asia/Shanghai",
-  }).format(v);
 const status = (s: string) =>
   ({
     unknown: "未知",

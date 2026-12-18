@@ -1,0 +1,266 @@
+{
+  "environment": "macOS arm64, Node v24.22.1",
+  "units": {
+    "bytes": "serialized JSON payload bytes",
+    "cpuMs": "process CPU milliseconds",
+    "energyMJ": "process energy in millijoules (ri_energy_nj / 1e6)"
+  },
+  "rounds": 100,
+  "schedules": 500,
+  "chapters": 240,
+  "streamUpdates": 300,
+  "samples": [
+    {
+      "legacy": true,
+      "disabled": {
+        "bytes": 49175,
+        "cpuMs": 16.937,
+        "energyMJ": 49.555154
+      },
+      "enabled": {
+        "bytes": 5976976,
+        "cpuMs": 248.912,
+        "energyMJ": 855.879352
+      },
+      "streaming": {
+        "bytes": 4217613,
+        "cpuMs": 25.606,
+        "energyMJ": 94.714868
+      }
+    },
+    {
+      "legacy": false,
+      "disabled": {
+        "bytes": 16806,
+        "cpuMs": 10.458,
+        "energyMJ": 30.66665
+      },
+      "enabled": {
+        "bytes": 76084,
+        "cpuMs": 13.204,
+        "energyMJ": 37.77686
+      },
+      "streaming": {
+        "bytes": 78235,
+        "cpuMs": 1.547,
+        "energyMJ": 5.958588
+      }
+    },
+    {
+      "legacy": true,
+      "disabled": {
+        "bytes": 49169,
+        "cpuMs": 16.808,
+        "energyMJ": 49.247118
+      },
+      "enabled": {
+        "bytes": 5976983,
+        "cpuMs": 247.806,
+        "energyMJ": 854.012196
+      },
+      "streaming": {
+        "bytes": 4217613,
+        "cpuMs": 25.162,
+        "energyMJ": 94.436428
+      }
+    },
+    {
+      "legacy": false,
+      "disabled": {
+        "bytes": 16806,
+        "cpuMs": 10.498,
+        "energyMJ": 30.697973
+      },
+      "enabled": {
+        "bytes": 76084,
+        "cpuMs": 13.371,
+        "energyMJ": 37.964827
+      },
+      "streaming": {
+        "bytes": 78235,
+        "cpuMs": 1.565,
+        "energyMJ": 5.975008
+      }
+    },
+    {
+      "legacy": true,
+      "disabled": {
+        "bytes": 49166,
+        "cpuMs": 17.302,
+        "energyMJ": 49.766408
+      },
+      "enabled": {
+        "bytes": 5976978,
+        "cpuMs": 250.09,
+        "energyMJ": 856.666191
+      },
+      "streaming": {
+        "bytes": 4217613,
+        "cpuMs": 24.93,
+        "energyMJ": 94.301799
+      }
+    },
+    {
+      "legacy": false,
+      "disabled": {
+        "bytes": 16806,
+        "cpuMs": 10.583,
+        "energyMJ": 31.027357
+      },
+      "enabled": {
+        "bytes": 76084,
+        "cpuMs": 13.144,
+        "energyMJ": 37.4337
+      },
+      "streaming": {
+        "bytes": 78235,
+        "cpuMs": 1.568,
+        "energyMJ": 6.069684
+      }
+    },
+    {
+      "legacy": true,
+      "disabled": {
+        "bytes": 49156,
+        "cpuMs": 16.705,
+        "energyMJ": 49.30544
+      },
+      "enabled": {
+        "bytes": 5976974,
+        "cpuMs": 251.378,
+        "energyMJ": 856.925661
+      },
+      "streaming": {
+        "bytes": 4217613,
+        "cpuMs": 25.952,
+        "energyMJ": 99.39891
+      }
+    },
+    {
+      "legacy": false,
+      "disabled": {
+        "bytes": 16806,
+        "cpuMs": 10.372,
+        "energyMJ": 30.575469
+      },
+      "enabled": {
+        "bytes": 76084,
+        "cpuMs": 13.357,
+        "energyMJ": 37.633407
+      },
+      "streaming": {
+        "bytes": 78235,
+        "cpuMs": 1.537,
+        "energyMJ": 5.948969
+      }
+    },
+    {
+      "legacy": true,
+      "disabled": {
+        "bytes": 49162,
+        "cpuMs": 17.282,
+        "energyMJ": 49.690439
+      },
+      "enabled": {
+        "bytes": 5976957,
+        "cpuMs": 289.483,
+        "energyMJ": 959.559157
+      },
+      "streaming": {
+        "bytes": 4217613,
+        "cpuMs": 25.005,
+        "energyMJ": 94.322526
+      }
+    },
+    {
+      "legacy": false,
+      "disabled": {
+        "bytes": 16806,
+        "cpuMs": 10.778,
+        "energyMJ": 30.938916
+      },
+      "enabled": {
+        "bytes": 76084,
+        "cpuMs": 13.197,
+        "energyMJ": 37.509861
+      },
+      "streaming": {
+        "bytes": 78235,
+        "cpuMs": 1.592,
+        "energyMJ": 6.052641
+      }
+    },
+    {
+      "legacy": true,
+      "disabled": {
+        "bytes": 49166,
+        "cpuMs": 16.891,
+        "energyMJ": 49.486221
+      },
+      "enabled": {
+        "bytes": 5976968,
+        "cpuMs": 288.202,
+        "energyMJ": 960.558169
+      },
+      "streaming": {
+        "bytes": 4217613,
+        "cpuMs": 25.921,
+        "energyMJ": 94.467117
+      }
+    },
+    {
+      "legacy": false,
+      "disabled": {
+        "bytes": 16806,
+        "cpuMs": 10.327,
+        "energyMJ": 30.690496
+      },
+      "enabled": {
+        "bytes": 76084,
+        "cpuMs": 13.467,
+        "energyMJ": 38.114312
+      },
+      "streaming": {
+        "bytes": 78235,
+        "cpuMs": 1.578,
+        "energyMJ": 6.03377
+      }
+    },
+    {
+      "legacy": true,
+      "disabled": {
+        "bytes": 49164,
+        "cpuMs": 16.895,
+        "energyMJ": 49.505034
+      },
+      "enabled": {
+        "bytes": 5976984,
+        "cpuMs": 249.26,
+        "energyMJ": 858.439564
+      },
+      "streaming": {
+        "bytes": 4217613,
+        "cpuMs": 25.053,
+        "energyMJ": 94.564027
+      }
+    },
+    {
+      "legacy": false,
+      "disabled": {
+        "bytes": 16806,
+        "cpuMs": 10.357,
+        "energyMJ": 30.682071
+      },
+      "enabled": {
+        "bytes": 76084,
+        "cpuMs": 13.312,
+        "energyMJ": 38.02686
+      },
+      "streaming": {
+        "bytes": 78235,
+        "cpuMs": 1.608,
+        "energyMJ": 6.056023
+      }
+    }
+  ]
+}

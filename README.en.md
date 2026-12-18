@@ -4,16 +4,16 @@
 <p align="center">Course task management, personal schedules and deadline reminders. macOS 14+ / Windows 10+ x64.</p>
 <p align="center">
   <a href="https://github.com/BeifengFlying/CourseWatch/actions/workflows/ci.yml"><img src="https://img.shields.io/badge/CI-GitHub%20Actions-2088FF?logo=githubactions&amp;logoColor=white" alt="CI: GitHub Actions"></a>
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-0.2.37%20beta-orange" alt="Version: 0.2.37 beta"></a>
-  <a href="https://github.com/BeifengFlying/CourseWatch/releases" title="Total package downloads across public releases, excluding checksums; scheduled every 15 minutes, subject to scheduling and cache delays"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FBeifengFlying%2FCourseWatch%2Fcodex%2Fdownload-stats%2Fdownloads.json&amp;cacheSeconds=300" alt="Total package downloads"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0%20%2B%20Terms-green" alt="License: Apache-2.0 and additional Project Terms"></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-0.3.0%20beta-orange" alt="Version: 0.3.0 beta"></a>
+  <a href="https://github.com/BeifengFlying/CourseWatch/releases"><img src="https://img.shields.io/github/downloads/BeifengFlying/CourseWatch/total" alt="Release asset downloads"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--only-blue" alt="License: GPL-3.0-only"></a>
   <a href="package.json"><img src="https://img.shields.io/badge/Node.js-24-339933" alt="Node.js 24"></a>
   <a href="#installation"><img src="https://img.shields.io/badge/platform-macOS%2014%2B-blue" alt="Platform: macOS 14+"></a>
   <a href="docs/guides/WINDOWS.md"><img src="https://img.shields.io/badge/platform-Windows%2010%2B%20x64-blue" alt="Platform: Windows 10+ x64, device testing pending"></a>
 </p>
 <p align="center"><a href="#installation">Installation</a> · <a href="#features-and-demos">Demos</a> · <a href="#supported-platforms">Platforms</a> · <a href="#technology-stack">Technology</a> · <a href="#mac-performance-and-energy-measurements">Performance</a> · <a href="docs/guides/BUILD_HISTORY.md">Build history</a></p>
 
-**Noncommercial use only. Commercial use is prohibited.** See [Section 8 of the Project Terms](TERMS.en.md#8-prohibition-of-commercial-use-and-redistribution) for scope, applicable versions and redistribution requirements.
+CourseWatch original material, including historical versions, is available under [GPL-3.0-only](LICENSE). Commercial use is allowed; redistribution must comply with GPLv3. See the [historical licensing notice](docs/legal/HISTORICAL_RELICENSING.md).
 
 CourseWatch is a course task manager for macOS and Windows. It consolidates homework, exams and deadlines from multiple learning platforms, checks selected courses locally, and sends reminders for new tasks and deadline changes. Personal schedules are available without a course account.
 
@@ -23,17 +23,17 @@ On macOS, closing the main window keeps the app in the menu bar. Windows offers 
 
 ## Installation
 
-Current release: **0.2.37 (beta)**. Download the package for your system from [GitHub Releases](https://github.com/BeifengFlying/CourseWatch/releases/tag/v0.2.37). Packages omit browser binaries and documentation images:
+Source version: **0.3.0**. See [release notes](CHANGELOG.md) for performance measurements and fixes. Published packages are listed on GitHub Releases.
 
 | System | Download |
 | --- | --- |
-| macOS 14+ · Apple Silicon | [CourseWatch-0.2.37-mac-arm64.dmg](https://github.com/BeifengFlying/CourseWatch/releases/download/v0.2.37/CourseWatch-0.2.37-mac-arm64.dmg) |
-| macOS 14+ · Intel | [CourseWatch-0.2.37-mac-x64.dmg](https://github.com/BeifengFlying/CourseWatch/releases/download/v0.2.37/CourseWatch-0.2.37-mac-x64.dmg) |
-| Windows 10+ · x64 | [Installer](https://github.com/BeifengFlying/CourseWatch/releases/download/v0.2.37/CourseWatch-0.2.37-win-x64-setup.exe) · [Portable ZIP](https://github.com/BeifengFlying/CourseWatch/releases/download/v0.2.37/CourseWatch-0.2.37-win-x64.zip) |
+| macOS 14+ · Apple Silicon | [Releases](https://github.com/BeifengFlying/CourseWatch/releases) |
+| macOS 14+ · Intel | [Releases](https://github.com/BeifengFlying/CourseWatch/releases) |
+| Windows 10+ · x64 | |
 
 The minimum Windows version is Windows 10 version 2004 (build 19041); version 22H2 or later is recommended. The installer includes Microsoft's online bootstrapper for a missing WebView2 Runtime. To use the portable ZIP, extract it and run `CourseWatch.exe`. Version 0.2.37 passed 388 tests, type checking and 141 native consent assertions at each of 100% / 150% scaling. The Windows packages fix agreement acceptance remaining disabled after the final character is visible. Windows 10, full installation / upgrade / removal, and real notifications still need testing. See the [Windows 0.2.37 checks](docs/verification/WINDOWS-0.2.37.md).
 
-Before acceptance of the current agreement revision is recorded, the first launch displays the complete user agreement, a free-software notice, the source repository and a warning to request a refund and report sellers charging for the app. The background service starts only after acceptance. Quitting saves no acceptance; accepted users are not prompted on normal restarts of the same revision. Version 0.2.37 requires renewed acceptance. Scroll to the end of the agreement before accepting.
+Version 0.3.0 updates the GPL-3.0-only notice. On first launch, scroll to the end of the agreement and accept to start the service. Quitting does not record acceptance.
 
 On Mac, open the DMG and drag CourseWatch into Applications. To upgrade, quit the old version from the menu bar before replacing it. Upgrades retain the existing data directory. Back up important data before replacing the application. Updates are installed manually. Historical packages and checksums are retained as described in their release records.
 
@@ -44,7 +44,7 @@ Version 0.2.35 adds Settings → General → App Updates, with manual checks and
 Each package has a matching `.sha256` file. Compare it with the output of:
 
 ```sh
-shasum -a 256 CourseWatch-0.2.37-mac-arm64.dmg
+shasum -a 256 CourseWatch-0.3.0-mac-arm64.dmg
 ```
 
 Mac packages are ad hoc signed and have not been notarized by Apple. The Intel package has passed architecture and Rosetta runtime checks; its interface has not been checked on a physical Intel Mac. Platform coverage and reminder delivery may be incomplete during the beta. School, instructor and platform notices remain the authoritative sources. See [beta limitations](DISCLAIMER.md) for details. The application interface and most documentation are currently in Chinese; this language switch applies to the README.
@@ -73,7 +73,7 @@ Expand chapter groups, choose a starting point, resume the last chapter or tab, 
 
 Chaoxing and Unipus have separate settings, with experimental features off by default. Playback, keeping a page open and background keepalive do not require a model. To generate answers, configure an endpoint, model ID and API key. Model settings can fetch the model list and test the connection; during a run, you can view reasoning and answers returned by the endpoint.
 
-Chaoxing video pop-up questions enumerate choices and make actual submissions without a model, independently of the practice auto-submission and playback chapter-test switches. Unipus simulates activity on entry to a study page and every five minutes thereafter, and automatically continues through identified ordinary inactivity prompts. The official site may create study or completion records; these do not prove personal participation or authorize obtaining grades, study-time credit or attendance.
+Chaoxing video pop-up questions enumerate choices and make actual submissions without a model, independently of the practice auto-submission and playback chapter-test switches. Unipus simulates mouse movement and clicks on entry to a study page and every minute thereafter, and automatically continues through identified ordinary inactivity prompts. The official site may create study or completion records; these do not prove personal participation or authorize obtaining grades, study-time credit or attendance.
 
 After two empty model answers for the same question, its text and options are automatically sent to Bing before a third model attempt. A third empty answer saves the question, raw response and search results in the local `study-model-logs/` folder, which is not automatically deleted on exit. See the [Privacy and Data Notice](PRIVACY.md) (Chinese) for recipients, charges and deletion.
 
@@ -88,7 +88,7 @@ After two empty model answers for the same question, its text and options are au
 
 Chaoxing provides a setting for handling chapter quizzes during playback. Automatic filling and submission for chapter practice must be enabled separately. Course homework only generates answers; exams and assessments are excluded. Obfuscated question fonts are decoded locally. Unreadable content pauses the task, and an uncertain submission result stops retries.
 
-Unipus runs in a headless browser by default, sends keepalive activity every five minutes and continues through ordinary inactivity prompts. “Open running window” pauses the task and switches to a visible browser; resuming returns it to the background. Pausing stops keepalive activity. Switching reloads the official page, so save any manual input first. Identity verification requires manual action. Credited study time is determined by the platform.
+Unipus runs in a headless browser by default, sends keepalive clicks every minute and continues through ordinary inactivity prompts. “Open running window” pauses the task and switches to a visible browser; resuming returns it to the background. Pausing stops keepalive activity. Switching reloads the official page, so save any manual input first. Identity verification requires manual action. Credited study time is determined by the platform.
 
 ![Unipus: example tutorial, playback position and chapter directory](docs/screenshots/desktop-build31/study-unipus-light.png)
 
@@ -213,7 +213,7 @@ Early version strings and build numbers were separate: builds 1–27 mostly kept
 
 | Component | Technology |
 | --- | --- |
-| Interface | Vue 3, TypeScript 6, Vite 8, Lucide; Naive UI in the extension interface |
+| Interface | Vue 3, TypeScript 6, Vite 8, Lucide |
 | Local service | Node.js 24, Fastify 5, Zod 4 |
 | Storage | SQLite, better-sqlite3 |
 | Platform parsing and browser control | Playwright, Cheerio; locally installed Chrome / Edge |
@@ -234,6 +234,8 @@ npm ci
 npm run browser:install       # Development tests only; never bundled
 npm run typecheck
 npm test -- --maxWorkers=2
+python3 -m venv .cache/dmg-env
+.cache/dmg-env/bin/pip install -r scripts/dmg-requirements.txt
 npm run build:mac:all         # Apple Silicon + Intel
 ```
 
@@ -268,4 +270,4 @@ See the [contribution guidelines](CONTRIBUTING.md#english) for third-party sourc
 
 Report problems in [Issues](https://github.com/BeifengFlying/CourseWatch/issues), including the version and build number, system, learning platform and reproduction steps. Include redacted screenshots for page-specific issues. Do not publish accounts, cookies, databases or browser profiles. Review and redact logs before uploading.
 
-The project is distributed based on [Apache-2.0](LICENSE) and the [Project Terms](TERMS.en.md). LICENSE retains the standard text, while additional project conditions are collected in TERMS. See Sections 6 and 8 for noncommercial distribution, free availability and experimental-use conditions. Additional project conditions are not standard Apache-2.0 provisions and cannot unilaterally revoke valid grants. The beta is free. Advertising partnerships and donations are not accepted. Third-party sources are listed in [third-party notices](THIRD_PARTY_NOTICES.md); outstanding dependency license items are recorded in the [license review](docs/legal/RELEASE_LICENSE_REVIEW.md).
+CourseWatch original material, including historical versions, is available under [GPL-3.0-only](LICENSE). Commercial use is allowed; redistribution must comply with GPLv3. See the [historical licensing notice](docs/legal/HISTORICAL_RELICENSING.md). Existing grants and [third-party licenses](THIRD_PARTY_NOTICES.md) remain in effect.

@@ -73,7 +73,7 @@ internal sealed class FirstRunConsent : Form
         var card = SystemInformation.HighContrast ? SystemColors.Window : darkAppearance ? Color.FromArgb(39, 43, 49) : Color.White;
         var ink = SystemInformation.HighContrast ? SystemColors.WindowText : darkAppearance ? Color.FromArgb(233, 236, 241) : Color.FromArgb(36, 41, 49);
         var accent = SystemInformation.HighContrast ? SystemColors.Highlight : darkAppearance ? Color.FromArgb(215, 172, 130) : Color.FromArgb(186, 129, 80);
-        Text = "用户协议与免费声明";
+        Text = "用户协议与许可说明";
         AutoScaleDimensions = new SizeF(96, 96);
         AutoScaleMode = AutoScaleMode.Dpi;
         Font = new Font(SystemFonts.MessageBoxFont?.FontFamily ?? FontFamily.GenericSansSerif, 11);
@@ -92,8 +92,8 @@ internal sealed class FirstRunConsent : Form
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        var free = new Label { Text = "本软件完全免费。", AutoSize = true, Dock = DockStyle.Fill, Font = new Font(Font.FontFamily, 14, FontStyle.Bold), Margin = new Padding(0, 0, 0, 12), UseMnemonic = false };
-        var notice = new Label { Text = "如果你是在其他付费渠道获取此软件，请立即退款并举报该商家。", AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 0, 0, 12) };
+        var free = new Label { Text = "官方版本免费下载。", AutoSize = true, Dock = DockStyle.Fill, Font = new Font(Font.FontFamily, 14, FontStyle.Bold), Margin = new Padding(0, 0, 0, 12), UseMnemonic = false };
+        var notice = new Label { Text = "原创内容采用 GPL-3.0-only，第三方组件适用各自许可。", AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 0, 0, 12) };
         var project = new LinkLabel { Text = "项目源码地址：" + ProjectAddress, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 0, 0, 12), LinkColor = SystemInformation.HighContrast ? SystemColors.HotTrack : darkAppearance ? Color.FromArgb(156, 195, 247) : Color.FromArgb(32, 92, 165), UseMnemonic = false };
         project.ActiveLinkColor = project.LinkColor;
         project.VisitedLinkColor = project.LinkColor;
