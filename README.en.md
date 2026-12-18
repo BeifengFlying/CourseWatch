@@ -23,12 +23,12 @@ On macOS, closing the main window keeps the app in the menu bar. Windows offers 
 
 ## Installation
 
-Source version: **0.3.0**. See [release notes](CHANGELOG.md) for performance measurements and fixes. Published packages are listed on GitHub Releases.
+**[CourseWatch 0.3.0 beta](https://github.com/BeifengFlying/CourseWatch/releases/tag/v0.3.0)** · [Release notes](CHANGELOG.md)
 
 | System | Download |
 | --- | --- |
-| macOS 14+ · Apple Silicon | [Releases](https://github.com/BeifengFlying/CourseWatch/releases) |
-| macOS 14+ · Intel | [Releases](https://github.com/BeifengFlying/CourseWatch/releases) |
+| macOS 14+ · Apple Silicon | [CourseWatch-0.3.0-mac-arm64.dmg](https://github.com/BeifengFlying/CourseWatch/releases/download/v0.3.0/CourseWatch-0.3.0-mac-arm64.dmg) · [SHA-256](https://github.com/BeifengFlying/CourseWatch/releases/download/v0.3.0/CourseWatch-0.3.0-mac-arm64.dmg.sha256) |
+| macOS 14+ · Intel | [CourseWatch-0.3.0-mac-x64.dmg](https://github.com/BeifengFlying/CourseWatch/releases/download/v0.3.0/CourseWatch-0.3.0-mac-x64.dmg) · [SHA-256](https://github.com/BeifengFlying/CourseWatch/releases/download/v0.3.0/CourseWatch-0.3.0-mac-x64.dmg.sha256) |
 | Windows 10+ · x64 | |
 
 The minimum Windows version is Windows 10 version 2004 (build 19041); version 22H2 or later is recommended. The installer includes Microsoft's online bootstrapper for a missing WebView2 Runtime. To use the portable ZIP, extract it and run `CourseWatch.exe`. Version 0.2.37 passed 388 tests, type checking and 141 native consent assertions at each of 100% / 150% scaling. The Windows packages fix agreement acceptance remaining disabled after the final character is visible. Windows 10, full installation / upgrade / removal, and real notifications still need testing. See the [Windows 0.2.37 checks](docs/verification/WINDOWS-0.2.37.md).
@@ -187,21 +187,19 @@ Only selected courses are synchronized. An expired login or manual verification 
 
 ## Mac performance and energy measurements
 
-Build 30 idle resource use was measured on **2026-11-14**, using a **MacBook Pro with M1 Max, 32 GiB RAM and macOS 15.7.4**. The isolated test copy used production code with 100 example schedules and normal reminder timers, without course accounts or model requests. Each state had a 15-second warm-up and 120 seconds of measurements at two-second intervals. Totals include the native shell, Node and attributed WebKit helpers.
+**0.3.0 · December 18, 2026** · MacBook Pro (M1 Max, 32 GiB, macOS 15.7.4). An isolated copy ran with 100 simulated schedules and reminders enabled. Each state was sampled every two seconds for 60 seconds after a 15-second warm-up. No course accounts, browsers or model requests were involved.
 
 | State | Mean CPU | Mean RSS | Mean physical footprint | Processes |
 | --- | ---: | ---: | ---: | ---: |
-| Foreground idle | 0.022% | 302.7 MiB | 169.3 MiB | 5 |
-| Minimized | 0.015% | 183.2 MiB | 76.3 MiB | 2–3 |
-| Main window closed | 0.015% | 167.5 MiB | 70.1 MiB | 2 |
+| Window visible, unfocused | 0.010% | 243.4 MiB | 173.7 MiB | 5 |
+| Minimized | 0.012% | 161.6 MiB | 86.1 MiB | 2–3 |
+| Main window closed | 0.014% | 139.7 MiB | 66.6 MiB | 2 |
 
-CPU 100% represents one logical core. Summed RSS may count shared pages more than once. The table covers idle operation without course accounts. Additional resource use from course synchronization, browsers and study tasks is outside this measurement.
+Totals include the native app, Node and attributed WebKit helpers. CPU 100% represents one logical core. RSS may double-count shared pages. Minimizing or closing the window releases the WebView while reminders continue.
 
-Minimizing or hiding the window saves drafts and releases the WebView. Reminders continue after closing a macOS window or hiding a Windows window to the tray; choosing Quit on Windows stops the background service. An inactive window stops UI polling. Translucency is off by default. Browsers start as needed and close when their managed work finishes normally. The app does not prevent system sleep.
+**Local benchmarks:** Repeated sync took 87% less time and task reads took 91% less time. With 500 unchanged calendar entries, the Node process used 96% less energy over 100 simulated polls. These comparisons cover separate optimization stages on 0.2.44, not whole-system power or battery life.
 
-A separate `powermetrics` run collected 83 samples over about seven minutes. Estimated system CPU + GPU + ANE power averaged **2.39 W**, ranging from **1.81 to 3.48 W**. The figures represent system chip power and include other applications and concurrent study tasks. App-only power consumption and battery life have not had a controlled comparison.
-
-[Full method and results](docs/verification/MACOS-PERFORMANCE-2026-11-14.md) · [CPU/memory data](docs/verification/macos-performance-2026-11-14.json) · [Chip power data](docs/verification/macos-power-2026-11-14.json)
+[0.3.0 CPU and memory](docs/verification/macos-performance-2026-12-18.json) · [Timing and memory](docs/verification/PERFORMANCE-2026-12-18.md) · [Process energy](docs/verification/ENERGY-2026-12-18.md)
 
 ## Build history
 

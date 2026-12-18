@@ -23,12 +23,12 @@ macOS 关闭主窗口后继续在菜单栏运行；Windows 可选择隐藏到系
 
 ## 安装
 
-源码版本：**0.3.0**。[更新记录](CHANGELOG.md)列出性能实测和修复内容。已发布的安装包以 GitHub Releases 为准。
+**[CourseWatch 0.3.0 测试版](https://github.com/BeifengFlying/CourseWatch/releases/tag/v0.3.0)** · [更新记录](CHANGELOG.md)
 
 | 系统 | 下载 |
 | --- | --- |
-| macOS 14+ · Apple Silicon（M 系列） | [查看已发布版本](https://github.com/BeifengFlying/CourseWatch/releases) |
-| macOS 14+ · Intel | [查看已发布版本](https://github.com/BeifengFlying/CourseWatch/releases) |
+| macOS 14+ · Apple Silicon（M 系列） | [CourseWatch-0.3.0-mac-arm64.dmg](https://github.com/BeifengFlying/CourseWatch/releases/download/v0.3.0/CourseWatch-0.3.0-mac-arm64.dmg) · [SHA-256](https://github.com/BeifengFlying/CourseWatch/releases/download/v0.3.0/CourseWatch-0.3.0-mac-arm64.dmg.sha256) |
+| macOS 14+ · Intel | [CourseWatch-0.3.0-mac-x64.dmg](https://github.com/BeifengFlying/CourseWatch/releases/download/v0.3.0/CourseWatch-0.3.0-mac-x64.dmg) · [SHA-256](https://github.com/BeifengFlying/CourseWatch/releases/download/v0.3.0/CourseWatch-0.3.0-mac-x64.dmg.sha256) |
 | Windows 10+ · x64 | |
 
 Windows 最低版本为 Windows 10 2004（内部版本 19041），建议使用 22H2 或更新版本。安装程序包含缺少 WebView2 时使用的微软在线引导程序；便携 ZIP 解压后运行 `CourseWatch.exe`。0.2.37 已通过 388 项测试、类型检查及协议弹窗 100%／150% 缩放各 141 项检查；Windows 修复协议末行可见后仍无法同意的问题。Windows 10、完整安装／升级／卸载及真实通知仍待实测，范围见 [Windows 0.2.37 验证](docs/verification/WINDOWS-0.2.37.md)。
@@ -183,21 +183,19 @@ Windows 与 macOS 共用课程、学习及设置页面。“设置 → 通用 �
 
 ## Mac 性能与能耗实测
 
-测试日期：2026-11-14。设备：**MacBook Pro（M1 Max，32 GiB，macOS 15.7.4）**。使用构建 30 生产代码的隔离副本与 100 条模拟日程，保留后台提醒调度，无课程账号或模型请求。每种状态预热 15 秒、测量 120 秒，每 2 秒采样，统计包含原生外壳、Node 及可归属的 WebKit 辅助进程。
+**0.3.0 · 2026-12-18** · MacBook Pro（M1 Max，32 GiB，macOS 15.7.4）。隔离副本使用 100 条模拟日程，保留后台提醒。每种状态预热 15 秒，测量 60 秒，每 2 秒采样一次。未登录课程账号，未启动浏览器或请求模型。
 
-| 状态 | CPU 均值 | RSS 内存均值 | physical footprint 均值 | 进程数 |
+| 状态 | CPU 均值 | RSS 均值 | 物理内存占用均值（physical footprint） | 进程数 |
 | --- | ---: | ---: | ---: | ---: |
-| 前台空闲 | 0.022% | 302.7 MiB | 169.3 MiB | 5 |
-| 最小化 | 0.015% | 183.2 MiB | 76.3 MiB | 2–3 |
-| 关闭主窗口 | 0.015% | 167.5 MiB | 70.1 MiB | 2 |
+| 窗口可见（未聚焦） | 0.010% | 243.4 MiB | 173.7 MiB | 5 |
+| 最小化 | 0.012% | 161.6 MiB | 86.1 MiB | 2–3 |
+| 关闭主窗口 | 0.014% | 139.7 MiB | 66.6 MiB | 2 |
 
-CPU 的 100% 表示一个逻辑核，RSS 合计可能重复统计共享页。表中数据为无账号环境的空闲占用；课程同步、浏览器及学习任务产生的额外开销未计入。
+统计包括原生应用、Node 和可归属的 WebKit 辅助进程。CPU 100% 表示一个逻辑核，RSS 可能重复统计共享内存。最小化或关闭主窗口后，应用释放 WebView，后台提醒继续运行。
 
-窗口最小化或隐藏后，应用保存草稿并释放 WebView；macOS 关闭窗口或 Windows 隐藏到托盘后，后台提醒继续运行。Windows 选择退出时停止后台。窗口失焦时停止界面轮询。磨砂玻璃默认关闭，浏览器按需启动，任务正常结束后回收。应用不会阻止系统休眠。
+**本地优化对照：** 重复同步耗时降低 **87%**，任务读取耗时降低 **91%**。500 条日程不变、模拟轮询 100 次时，Node 进程能耗降低 **96%**。以上百分比来自 0.2.44 各优化阶段的分组测试，不代表整机功耗或电池续航。
 
-另使用 `powermetrics` 采样约 7 分钟、共 83 次，系统 CPU + GPU + ANE 的估算功率均值为 **2.39 W**，范围 **1.81–3.48 W**。该数值包含其他应用及同期学习任务的开销，属于系统芯片功率记录。CourseWatch 单独耗电量与电池续航尚无对照测试。
-
-[完整测试方法与结果](docs/verification/MACOS-PERFORMANCE-2026-11-14.md) · [CPU／内存数据](docs/verification/macos-performance-2026-11-14.json) · [芯片功率数据](docs/verification/macos-power-2026-11-14.json)
+[0.3.0 CPU 与内存数据](docs/verification/macos-performance-2026-12-18.json) · [耗时与内存对照](docs/verification/PERFORMANCE-2026-12-18.md) · [进程能耗对照](docs/verification/ENERGY-2026-12-18.md)
 
 ## 更新记录
 

@@ -29,6 +29,7 @@ entry = CACHE / 'service.mjs'
 entry.write_text(f'''import {{createServer}} from {json.dumps(str(ROOT / 'dist/server/apps/local-service/src/server.js'))};
 const s=await createServer({{dir:process.env.COURSEWATCH_DATA_DIR,port:17401}});
 s.store.set('monitoring',false);
+s.store.set('appUpdateAutomatic',false);
 for(let i=0;i<100;i++)s.engine.saveSchedule({{id:'benchmark-'+i,title:'模拟日程 '+(i+1),note:'仅用于本机资源测量',dueAt:Date.now()+(48+i)*3600000,important:i%10===0,reminderHours:[],done:false,version:1,updatedAt:Date.now()}});
 await s.app.listen({{host:'127.0.0.1',port:17401}});
 process.on('SIGTERM',async()=>{{await s.app.close();process.exit(0)}});
@@ -36,6 +37,10 @@ process.on('SIGTERM',async()=>{{await s.app.close();process.exit(0)}});
 source = (ROOT / 'apps/macos/main.swift').read_text().replace('17321', '17401')
 source = source.replace('FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("CourseWatch")', f'URL(fileURLWithPath: {json.dumps(str(DATA))})')
 source = source.replace('child.arguments = ["dist/server/apps/local-service/src/main.js"]', f'child.arguments = [{json.dumps(str(entry))}]')
+# Simulate prior acceptance in the disposable app only. Never write user defaults.
+source = source.replace('        guard FirstRunConsent.requestIfNeeded() else', '        UserDefaults.standard.register(defaults: [FirstRunConsent.acceptanceKey: true])\n        guard FirstRunConsent.requestIfNeeded() else', 1)
+if str(DATA) not in source or str(entry) not in source:
+    raise RuntimeError('Benchmark isolation hooks no longer match the app')
 source = source.replace('        startBackend()\n', '        startBackend()\n        startBenchmarkController()\n', 1)
 methods = '''    private func startBenchmarkController() {
         var last = ""
@@ -103,7 +108,6 @@ def sample(root, table, mappings):
             result[pid]={'cpu_ns':u.user+u.system,'rss':u.rss,'footprint':u.footprint,'wakeups':u.pkg_wakeups,'start':u.start}
     return result
 
-existing=[p for p,r in process_table().items() if r['name']=='/Applications/CourseWatch.app/Contents/MacOS/CourseWatch']
 # LaunchServices gives the temporary app its own process responsibility identity.
 # Direct subprocess launch inherits the terminal/agent identity for WebKit XPC.
 subprocess.run(['open','-n',str(APP)],check=True)
@@ -160,7 +164,6 @@ try:
             if stage=='foreground':
                 assert any(table.get(p,{}).get('name','').endswith('com.apple.WebKit.WebContent') for p in sample(proc.pid,table,mappings)), 'WebKit process attribution missing'
             row={'timestamp':now,'stage':stage,'native':json.loads(STATUS.read_text()),'isolated':sample(proc.pid,table,mappings)}
-            if existing:row['existing']=sample(existing[0],table,mappings)
             rows.append(row)
             time.sleep(max(0,2-(time.time()-now)))
     (CACHE/'samples.json').write_text(json.dumps(rows))
@@ -176,18 +179,16 @@ try:
         powers.append({'timestamp':stamp,**{k:p['processor'][k] for k in ['cpu_power','gpu_power','ane_power','combined_power']}})
     def stats(values):
         return {'mean':statistics.mean(values),'min':min(values),'max':max(values)} if values else None
-    report={'version':json.loads((ROOT/'package.json').read_text())['version'],'date':RUN_DATE,'startedAt':datetime.datetime.fromtimestamp(rows[0]['timestamp'],datetime.timezone.utc).isoformat(),'endedAt':datetime.datetime.fromtimestamp(rows[-1]['timestamp'],datetime.timezone.utc).isoformat(),'machine':subprocess.check_output(['sysctl','-n','hw.model'],text=True).strip(),'chip':subprocess.check_output(['sysctl','-n','machdep.cpu.brand_string'],text=True).strip(),'memoryBytes':int(subprocess.check_output(['sysctl','-n','hw.memsize'],text=True)),'macOS':subprocess.check_output(['sw_vers','-productVersion'],text=True).strip(),'secondsPerState':SECONDS,'sampleIntervalSeconds':2,'syntheticSchedules':100,'powerCollected':WITH_POWER,'attribution':'process descendants plus macOS process responsibility (includes WebKit and decoder XPC)','existingAppVersion':plistlib.loads(pathlib.Path('/Applications/CourseWatch.app/Contents/Info.plist').read_bytes()).get('CFBundleShortVersionString') if existing else None,'states':{}}
+    report={'version':json.loads((ROOT/'package.json').read_text())['version'],'date':RUN_DATE,'startedAt':datetime.datetime.fromtimestamp(rows[0]['timestamp'],datetime.timezone.utc).isoformat(),'endedAt':datetime.datetime.fromtimestamp(rows[-1]['timestamp'],datetime.timezone.utc).isoformat(),'machine':subprocess.check_output(['sysctl','-n','hw.model'],text=True).strip(),'chip':subprocess.check_output(['sysctl','-n','machdep.cpu.brand_string'],text=True).strip(),'memoryBytes':int(subprocess.check_output(['sysctl','-n','hw.memsize'],text=True)),'macOS':subprocess.check_output(['sw_vers','-productVersion'],text=True).strip(),'secondsPerState':SECONDS,'sampleIntervalSeconds':2,'syntheticSchedules':100,'powerCollected':WITH_POWER,'attribution':'process descendants plus macOS process responsibility (includes WebKit and decoder XPC)','existingAppVersion':None,'states':{}}
     for stage in ['foreground','minimized','closed']:
         selected=[r for r in rows if r['stage']==stage]
         data={'samples':len(selected),'rendererSamples':sum(r['native']['renderer'] for r in selected),'activeSamples':sum(r['native']['active'] for r in selected)}
-        for group in ['isolated','existing']:
-            if group not in selected[0]:continue
-            cpu=[];wake=[]
-            for a,b in zip(selected,selected[1:]):
-                dt=b['timestamp']-a['timestamp'];common=set(a[group])&set(b[group]);same=[p for p in common if a[group][p]['start']==b[group][p]['start']]
-                cpu.append(sum(b[group][p]['cpu_ns']-a[group][p]['cpu_ns'] for p in same)/1e9/dt*100)
-                wake.append(sum(b[group][p]['wakeups']-a[group][p]['wakeups'] for p in same)/dt)
-            data[group]={'cpuPercentOneCore':stats(cpu),'packageIdleWakeupsPerSecond':stats(wake),'rssMiB':stats([sum(p['rss'] for p in r[group].values())/1048576 for r in selected]),'footprintMiB':stats([sum(p['footprint'] for p in r[group].values())/1048576 for r in selected]),'processCount':stats([len(r[group]) for r in selected])}
+        cpu=[];wake=[]
+        for a,b in zip(selected,selected[1:]):
+            dt=b['timestamp']-a['timestamp'];common=set(a['isolated'])&set(b['isolated']);same=[p for p in common if a['isolated'][p]['start']==b['isolated'][p]['start']]
+            cpu.append(sum(b['isolated'][p]['cpu_ns']-a['isolated'][p]['cpu_ns'] for p in same)/1e9/dt*100)
+            wake.append(sum(b['isolated'][p]['wakeups']-a['isolated'][p]['wakeups'] for p in same)/dt)
+        data['isolated']={'cpuPercentOneCore':stats(cpu),'packageIdleWakeupsPerSecond':stats(wake),'rssMiB':stats([sum(p['rss'] for p in r['isolated'].values())/1048576 for r in selected]),'footprintMiB':stats([sum(p['footprint'] for p in r['isolated'].values())/1048576 for r in selected]),'processCount':stats([len(r['isolated']) for r in selected])}
         scoped=[p for p in powers if selected[0]['timestamp']<=p['timestamp']<=selected[-1]['timestamp']]
         if WITH_POWER:
             data['systemPowerWatts']={k:stats([p[k]/1000 for p in scoped]) for k in ['cpu_power','gpu_power','ane_power','combined_power']};data['powerSamples']=len(scoped)
@@ -204,5 +205,5 @@ finally:
     if collector and collector.poll() is None:
         print('Waiting for the finite privileged diagnostic to exit',flush=True)
         collector.wait(timeout=3*(SECONDS+15)+60)
-    subprocess.run(['sudo','-k'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-    print('Diagnostic ended; no persistent privileges installed; sudo cache invalidated',flush=True)
+    if WITH_POWER:
+        subprocess.run(['sudo','-k'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
