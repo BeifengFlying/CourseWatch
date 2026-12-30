@@ -5,6 +5,26 @@
 /packages/study/src/unipus-window.ts text eol=lf
 /tests/study-automation.test.ts text eol=lf
 /tests/unipus-window.test.ts text eol=lf
+/packages/study/src/keep-open.ts text eol=lf
+/packages/study/src/worker.ts text eol=lf
+/packages/study/src/page.ts text eol=lf
+/packages/study/src/manager.ts text eol=lf
+/packages/study/src/timing.ts text eol=lf
+/packages/study/src/unipus-worker.ts text eol=lf
+/packages/study/src/unipus-page.ts text eol=lf
+/packages/study/src/unipus-launch.ts text eol=lf
+/packages/study/src/unipus-official-duration.ts text eol=lf
+/scripts/verify-study-protection.mjs text eol=lf
+/tests/study-keep-open.test.ts text eol=lf
+/tests/study-lifecycle.test.ts text eol=lf
+/tests/unipus-background-runtime.test.ts text eol=lf
+/tests/unipus-study.test.ts text eol=lf
+/tests/unipus-launch.test.ts text eol=lf
+/tests/unipus-catalog.test.ts text eol=lf
+/tests/study-browser.test.ts text eol=lf
+/tests/study-tasks.test.ts text eol=lf
+/tests/study-timing.test.ts text eol=lf
+/tests/study-protection.test.ts text eol=lf
 # Preserve every upstream file byte-for-byte, including existing CRLF files.
 # Git blobs and the upstream manifest contain the exact original bytes.
 /third_party/** -text

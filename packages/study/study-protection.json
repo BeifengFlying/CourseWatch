@@ -17,7 +17,7 @@
     "scripts/verify-study-protection.mjs": "c3bc1a39c80d62dfd34b4da4c5870df192c15ed02257ba6bfc7c761707bdd49b",
     "tests/study-automation.test.ts": "cb4dc09bb4348fd2502fe0e13242f73d375f180925b62a8993d7c5c2a710d701",
     "tests/study-keep-open.test.ts": "f97c5b742ae41d291c920d7352e9c1d6033565298758933222c7355a5333468f",
-    "tests/unipus-window.test.ts": "adb5ecd2720a4b401ed1a31995b71d39c05acb908169e405b1894cb7c071d0a3",
+    "tests/unipus-window.test.ts": "3613f26e54f6ecf28d372aed83c2f4cffeaaf0b045e22c2d4f54695d9e042292",
     "tests/study-lifecycle.test.ts": "dec358a02c534c364c414f3d53606edf71acfb56cd34b4d3840a33d1ae511148",
     "tests/unipus-background-runtime.test.ts": "6dc575c48cda6a219af541c96aa323b91847ee9788624bc40663e7e9b4e4182d",
     "tests/unipus-study.test.ts": "1c4381a806c4ec7daf4bc831d484e62eb91ce81faa451664847a97abccb663b3",

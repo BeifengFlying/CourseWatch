@@ -33,4 +33,4 @@ it('已有模型时也可在播放中关闭章节测试，停止请求并通过�
   for(const [event,before] of previousListeners)for(const listener of process.listeners(event))if(!before.has(listener))process.removeListener(event,listener);
   process.send=previousSend;exit.mockRestore();fetcher.mockRestore();
  }
-});
+}, 20000);

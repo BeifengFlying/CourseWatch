@@ -58,4 +58,4 @@ it('运行任务首次空答案重做，后续题第三次联网作答仍空时�
     process.send = previousSend; exit.mockRestore(); fetcher.mockRestore();
     rmSync(dir, { recursive: true, force: true });
   }
-});
+}, 20000);

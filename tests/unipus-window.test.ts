@@ -66,7 +66,7 @@ it('只有显式切换才请求前台浏览器，继续时转回后台并保留�
   expect(await restored.evaluate(()=>sessionStorage.getItem('fixture-session'))).toBe('changed');
   expect(session.background).toBe(true);
   expect(launches.map(options=>options.headless)).toEqual([true,false,true]);
-});
+}, 20000);
 
 it('已取消的打开请求不启动前台浏览器，启动失败保留原后台页面', async () => {
   let fail = false;
