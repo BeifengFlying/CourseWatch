@@ -22,7 +22,7 @@
     "tests/unipus-background-runtime.test.ts": "6dc575c48cda6a219af541c96aa323b91847ee9788624bc40663e7e9b4e4182d",
     "tests/unipus-study.test.ts": "1c4381a806c4ec7daf4bc831d484e62eb91ce81faa451664847a97abccb663b3",
     "tests/unipus-launch.test.ts": "f6b710f55944ce0cce685b6594913934cbfbb49078c6e03abcadb22611e0a699",
-    "tests/unipus-catalog.test.ts": "9c093fe56fe7f4d036e52b132ad7533c61ad15dbd38dd6a6c4a9d544f2cb0483",
+    "tests/unipus-catalog.test.ts": "70b1863b67cc4c09691c3c9a963ca5b221aa0f7ca0a33eca3accb1d7309ba1f3",
     "tests/study-browser.test.ts": "ba24bb889bce255f6b243d5df13fc450f583b118eda9a04f9ab0641a6addb2d1",
     "tests/study-tasks.test.ts": "a0ac19e98da2a5f754f88e4765aef4f0cecf611d09c09d4df2daa07576aaefde",
     "tests/study-timing.test.ts": "3f2cfa15475843d3bf55e5482ca22349097c71c2481083c698d8824c0eb311de",

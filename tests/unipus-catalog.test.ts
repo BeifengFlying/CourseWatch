@@ -59,7 +59,10 @@ it.each(['loading', 'callback', 'password'])('学时查询区分详情页未加�
     });
     const page = await context.newPage();
     await page.goto('https://uai.unipus.cn/home');
-    const result = await readUnipusOfficialDuration(page, course.name, 700).catch(error => error);
+    // Only the two missing-record cases need a short deadline. The password
+    // case must finish the click and redirect before checking the form.
+    const timeout = condition === 'password' ? 3000 : 700;
+    const result = await readUnipusOfficialDuration(page, course.name, timeout).catch(error => error);
     if (condition === 'password') {
       expect(result).toBeInstanceOf(UnipusLoginRequired);
       expect(result).toHaveProperty('scope', 'portal');
