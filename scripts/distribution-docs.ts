@@ -20,6 +20,7 @@ export async function copyDistributionDocs(root: string, destination: string) {
     "docs/verification/CHAOXING-LOGIN-2026-11-15.md",
     "docs/verification/UNIPUS-CHAPTERS-AND-DIAGNOSTICS-2026-11-15.md",
     "licenses/Apache-2.0.txt",
+    "licenses/GPL-3.0-only.txt",
     "docs/legal/HISTORICAL_RELICENSING.md",
     "docs/verification/RELEASE-0.2.35.md",
     "CONTRIBUTING.md",

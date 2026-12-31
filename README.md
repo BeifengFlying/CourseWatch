@@ -6,14 +6,14 @@
   <a href="https://github.com/BeifengFlying/CourseWatch/actions/workflows/ci.yml"><img src="https://img.shields.io/badge/CI-GitHub%20Actions-2088FF?logo=githubactions&amp;logoColor=white" alt="CI：GitHub Actions"></a>
   <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-0.3.0%20beta-orange" alt="版本：0.3.0 测试版"></a>
   <a href="https://github.com/BeifengFlying/CourseWatch/releases"><img src="https://img.shields.io/github/downloads/BeifengFlying/CourseWatch/total" alt="发布附件累计下载次数"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--only-blue" alt="许可: GPL-3.0-only"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPLNC--1.0%20%7C%20No%20Claude-blue" alt="许可: GPLNC-1.0 · No Claude"></a>
   <a href="package.json"><img src="https://img.shields.io/badge/Node.js-24-339933" alt="Node.js 24"></a>
   <a href="#安装"><img src="https://img.shields.io/badge/platform-macOS%2014%2B-blue" alt="平台：macOS 14 及以上"></a>
   <a href="docs/guides/WINDOWS.md"><img src="https://img.shields.io/badge/platform-Windows%2010%2B%20x64-blue" alt="平台：Windows 10+ x64，待实机验收"></a>
 </p>
-<p align="center"><a href="#安装">安装</a> · <a href="#功能与演示">功能演示</a> · <a href="#平台适配">平台适配</a> · <a href="#技术栈">技术栈</a> · <a href="#mac-性能与能耗实测">性能与能耗</a> · <a href="docs/guides/BUILD_HISTORY.md">更新记录</a></p>
+<p align="center"><a href="#安装">安装</a> · <a href="#功能与演示">功能演示</a> · <a href="#平台适配">平台适配</a> · <a href="#技术栈">技术栈</a> · <a href="#mac-性能与能耗实测">性能与能耗</a> · <a href="docs/guides/BUILD_HISTORY.md">更新记录</a> · <a href="#许可证">许可证</a></p>
 
-CourseWatch 原创内容（含历史版本）采用 [GPL-3.0-only](LICENSE)。允许商业使用；再分发须遵守 GPLv3。见[历史版本授权声明](docs/legal/HISTORICAL_RELICENSING.md)。
+> **[GPLNC-1.0](#许可证) 中的 NC 指 No Claude，不是禁止商用。**
 
 CourseWatch 是面向 macOS 与 Windows 的课程任务管理工具，集中展示多个教学平台的作业、考试及截止时间。应用在本机定期同步所选课程，记录新任务与时间变化，并按配置发送提醒。个人日程可独立使用，无需绑定课程账号。
 
@@ -33,7 +33,7 @@ macOS 关闭主窗口后继续在菜单栏运行；Windows 可选择隐藏到系
 
 Windows 最低版本为 Windows 10 2004（内部版本 19041），建议使用 22H2 或更新版本。安装程序包含缺少 WebView2 时使用的微软在线引导程序；便携 ZIP 解压后运行 `CourseWatch.exe`。0.2.37 已通过 388 项测试、类型检查及协议弹窗 100%／150% 缩放各 141 项检查；Windows 修复协议末行可见后仍无法同意的问题。Windows 10、完整安装／升级／卸载及真实通知仍待实测，范围见 [Windows 0.2.37 验证](docs/verification/WINDOWS-0.2.37.md)。
 
-0.3.0 更新了 GPL-3.0-only 许可说明。首次启动时，滚动至协议底部并点击“同意并继续”后启动后台。退出不记录确认，同一修订确认后不重复提示。
+已发布的 0.3.0 仍适用 [GPL-3.0-only](licenses/GPL-3.0-only.txt)。首次启动时，滚动至协议底部并点击“同意并继续”后启动后台。退出不记录确认，同一修订确认后不重复提示。
 
 macOS 安装：打开 DMG，将 CourseWatch 拖入 Applications。升级前应从菜单栏退出应用，再替换旧版本；升级沿用原数据目录，建议提前备份重要数据。安装仍由使用者执行，历史安装包及校验文件按各自记录保留。
 
@@ -266,8 +266,14 @@ npm run build:win
 
 第三方来源、贡献许可及受保护逻辑要求见[贡献说明](CONTRIBUTING.md)。
 
-## 反馈与许可
+## 反馈
 
 问题反馈请提交至 [Issues](https://github.com/BeifengFlying/CourseWatch/issues)，注明版本与构建号、操作系统、教学平台及复现步骤。涉及页面差异时请附脱敏截图。账号、Cookie、数据库及浏览器资料不得公开上传，日志应检查并脱敏后提交。
 
-CourseWatch 原创内容（含历史版本）采用 [GPL-3.0-only](LICENSE)。允许商业使用；再分发须遵守 GPLv3。见[历史版本授权声明](docs/legal/HISTORICAL_RELICENSING.md)。 既有授权及[第三方许可](THIRD_PARTY_NOTICES.md)继续有效。
+## 许可证
+
+本分支新增的原创内容采用 [PerryLink GPLNC-1.0](LICENSE)。该许可证允许查看源码，但不属于开源许可证。
+
+- **No Claude**：第 13 条不向 Anthropic 等被排除方授权。不得将受许可的代码、文档或补丁提交给 Claude、Claude Code 等被排除的工具或服务。
+- **商用与分发**：遵守许可条款的前提下允许商用。再分发时保留 [LICENSE](LICENSE) 和 [NOTICE](NOTICE)，标明修改；分发二进制文件时按第 6 条提供对应源码。
+- **历史版本**：[既有授权](docs/legal/HISTORICAL_RELICENSING.md)和[第三方许可](THIRD_PARTY_NOTICES.md)继续有效。

@@ -93,7 +93,7 @@ internal sealed class FirstRunConsent : Form
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         var free = new Label { Text = "官方版本免费下载。", AutoSize = true, Dock = DockStyle.Fill, Font = new Font(Font.FontFamily, 14, FontStyle.Bold), Margin = new Padding(0, 0, 0, 12), UseMnemonic = false };
-        var notice = new Label { Text = "原创内容采用 GPL-3.0-only，第三方组件适用各自许可。", AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 0, 0, 12) };
+        var notice = new Label { Text = "原创内容采用 GPLNC-1.0，第三方组件适用各自许可。", AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 0, 0, 12) };
         var project = new LinkLabel { Text = "项目源码地址：" + ProjectAddress, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 0, 0, 12), LinkColor = SystemInformation.HighContrast ? SystemColors.HotTrack : darkAppearance ? Color.FromArgb(156, 195, 247) : Color.FromArgb(32, 92, 165), UseMnemonic = false };
         project.ActiveLinkColor = project.LinkColor;
         project.VisitedLinkColor = project.LinkColor;

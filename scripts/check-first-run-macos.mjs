@@ -21,7 +21,7 @@ func response(_ choice: NSApplication.ModalResponse) -> (NSAlert) -> NSApplicati
         presentations += 1
         precondition(alert.messageText == "用户协议与许可说明")
         precondition(alert.informativeText.contains("官方版本免费下载。"))
-        precondition(alert.informativeText.contains("GPL-3.0-only"))
+        precondition(alert.informativeText.contains("GPLNC-1.0"))
         precondition(alert.buttons.map(\.title) == ["同意并继续", "退出软件"])
         let scroll = alert.accessoryView!.subviews.compactMap { $0 as? NSScrollView }.first!
         precondition((scroll.documentView as! NSTextView).string == terms)

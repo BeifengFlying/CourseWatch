@@ -2,6 +2,10 @@
 
 [中文说明](README.md) · [English](README.en.md) · [构建 1–32 逐次更新](docs/guides/BUILD_HISTORY.md)
 
+## 未发布
+
+- 新增原创内容采用 PerryLink GPLNC-1.0（No Claude）。0.3.0 及此前版本的既有授权继续有效。
+
 ## 0.3.0 · 2026-12-18
 
 合并 0.2.37 之后的本地版本 0.2.38–0.2.44 及两轮性能优化。

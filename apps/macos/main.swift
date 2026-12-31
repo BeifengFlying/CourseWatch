@@ -169,7 +169,7 @@ final class StudyPreviewCard: NSView {
 
 // Acceptance precedes the local service, notifications and course operations.
 final class FirstRunConsent: NSObject {
-    static let revision = "2026-12-18.1"
+    static let revision = "2026-12-31.1"
     static let acceptanceKey = "CourseWatch.UserAgreement." + revision
     static let projectURL = URL(string: "https://github.com/BeifengFlying/CourseWatch")!
     private(set) var reachedEnd = false
@@ -224,7 +224,7 @@ final class FirstRunConsent: NSObject {
         reachedEnd = false
         let alert = NSAlert()
         alert.messageText = "用户协议与许可说明"
-        alert.informativeText = "官方版本免费下载。\n\n原创内容采用 GPL-3.0-only，第三方组件适用各自许可。\n\n使用前请阅读下方《用户协议》，确认同意后继续使用。"
+        alert.informativeText = "官方版本免费下载。\n\n原创内容采用 GPLNC-1.0，第三方组件适用各自许可。\n\n使用前请阅读下方《用户协议》，确认同意后继续使用。"
         alert.addButton(withTitle: "同意并继续")
         alert.buttons[0].isEnabled = false
         agreeButton = alert.buttons[0]

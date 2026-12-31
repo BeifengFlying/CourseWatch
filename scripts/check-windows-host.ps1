@@ -66,7 +66,7 @@ try {
     Start-Sleep -Milliseconds 500
   }
   if (!$quitButton) { throw 'First launch did not offer rejecting the agreement.' }
-  foreach ($text in @('官方版本免费下载。', '原创内容采用 GPL-3.0-only，第三方组件适用各自许可。', '项目源码地址：https://github.com/BeifengFlying/CourseWatch', '用户协议全文')) {
+  foreach ($text in @('官方版本免费下载。', '原创内容采用 GPLNC-1.0，第三方组件适用各自许可。', '项目源码地址：https://github.com/BeifengFlying/CourseWatch', '用户协议全文')) {
     $named = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $text)
     $control = $rejectedWindow.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $named)
     if (!$control -or $control.Current.IsOffscreen) { throw "Consent text unavailable: $text" }

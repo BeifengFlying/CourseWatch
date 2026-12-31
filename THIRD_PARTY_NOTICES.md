@@ -1,6 +1,6 @@
 # 第三方软件与素材
 
-CourseWatch 原创内容（含历史版本）适用 [GPL-3.0-only](LICENSE)，见[历史版本授权声明](docs/legal/HISTORICAL_RELICENSING.md)。既有授权继续有效；第三方组件、素材及平台内容仍适用各自条款。具体版本以 `package-lock.json`、随包 `DEPENDENCIES.txt` 和 `UI-LICENSES/INDEX.txt` 为准；本表不是全部传递依赖的许可证全文。
+CourseWatch 原创内容适用 [GPLNC-1.0](LICENSE)，见[历史版本授权声明](docs/legal/HISTORICAL_RELICENSING.md)。既有授权继续有效；第三方组件、素材及平台内容仍适用各自条款。具体版本以 `package-lock.json`、随包 `DEPENDENCIES.txt` 和 `UI-LICENSES/INDEX.txt` 为准；本表不是全部传递依赖的许可证全文。
 
 ## macOS 包内的软件
 
@@ -37,7 +37,7 @@ Microsoft Edge WebView2 Runtime 使用微软相应条款，不能由本项目重
 
 平台名称、图标及平台页面内容属于各自权利人；图标来源见 [平台图标来源](apps/extension/public/platforms/README.md)，打包时另存为 `PLATFORM_ASSET_SOURCES.md`。这些标识用于识别对应网站，不表示平台授权、合作或推荐本软件。来源记录和权利归属声明不等于获得再分发许可。
 
-目前尚未确认平台图标的完整再分发依据，以及部分界面传递依赖缺少的原始许可文本。当前待办和证据范围见[分发许可核查](docs/legal/RELEASE_LICENSE_REVIEW.md)。第三方内容不能由本项目单方面改为 GPLv3，也不能以“侵权联系删除”替代事前授权核查。
+目前尚未确认平台图标的完整再分发依据，以及部分界面传递依赖缺少的原始许可文本。当前待办和证据范围见[分发许可核查](docs/legal/RELEASE_LICENSE_REVIEW.md)。第三方内容不能由本项目单方面改为 GPLNC-1.0，也不能以“侵权联系删除”替代事前授权核查。
 
 ## 教学平台采集参考
 

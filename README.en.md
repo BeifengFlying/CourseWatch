@@ -6,14 +6,14 @@
   <a href="https://github.com/BeifengFlying/CourseWatch/actions/workflows/ci.yml"><img src="https://img.shields.io/badge/CI-GitHub%20Actions-2088FF?logo=githubactions&amp;logoColor=white" alt="CI: GitHub Actions"></a>
   <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-0.3.0%20beta-orange" alt="Version: 0.3.0 beta"></a>
   <a href="https://github.com/BeifengFlying/CourseWatch/releases"><img src="https://img.shields.io/github/downloads/BeifengFlying/CourseWatch/total" alt="Release asset downloads"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--only-blue" alt="License: GPL-3.0-only"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPLNC--1.0%20%7C%20No%20Claude-blue" alt="License: GPLNC-1.0 · No Claude"></a>
   <a href="package.json"><img src="https://img.shields.io/badge/Node.js-24-339933" alt="Node.js 24"></a>
   <a href="#installation"><img src="https://img.shields.io/badge/platform-macOS%2014%2B-blue" alt="Platform: macOS 14+"></a>
   <a href="docs/guides/WINDOWS.md"><img src="https://img.shields.io/badge/platform-Windows%2010%2B%20x64-blue" alt="Platform: Windows 10+ x64, device testing pending"></a>
 </p>
-<p align="center"><a href="#installation">Installation</a> · <a href="#features-and-demos">Demos</a> · <a href="#supported-platforms">Platforms</a> · <a href="#technology-stack">Technology</a> · <a href="#mac-performance-and-energy-measurements">Performance</a> · <a href="docs/guides/BUILD_HISTORY.md">Build history</a></p>
+<p align="center"><a href="#installation">Installation</a> · <a href="#features-and-demos">Demos</a> · <a href="#supported-platforms">Platforms</a> · <a href="#technology-stack">Technology</a> · <a href="#mac-performance-and-energy-measurements">Performance</a> · <a href="docs/guides/BUILD_HISTORY.md">Build history</a> · <a href="#license">License</a></p>
 
-CourseWatch original material, including historical versions, is available under [GPL-3.0-only](LICENSE). Commercial use is allowed; redistribution must comply with GPLv3. See the [historical licensing notice](docs/legal/HISTORICAL_RELICENSING.md).
+> **[GPLNC-1.0](#license) · NC means No Claude, not NonCommercial.**
 
 CourseWatch is a course task manager for macOS and Windows. It consolidates homework, exams and deadlines from multiple learning platforms, checks selected courses locally, and sends reminders for new tasks and deadline changes. Personal schedules are available without a course account.
 
@@ -33,7 +33,7 @@ On macOS, closing the main window keeps the app in the menu bar. Windows offers 
 
 The minimum Windows version is Windows 10 version 2004 (build 19041); version 22H2 or later is recommended. The installer includes Microsoft's online bootstrapper for a missing WebView2 Runtime. To use the portable ZIP, extract it and run `CourseWatch.exe`. Version 0.2.37 passed 388 tests, type checking and 141 native consent assertions at each of 100% / 150% scaling. The Windows packages fix agreement acceptance remaining disabled after the final character is visible. Windows 10, full installation / upgrade / removal, and real notifications still need testing. See the [Windows 0.2.37 checks](docs/verification/WINDOWS-0.2.37.md).
 
-Version 0.3.0 updates the GPL-3.0-only notice. On first launch, scroll to the end of the agreement and accept to start the service. Quitting does not record acceptance.
+Release 0.3.0 remains under [GPL-3.0-only](licenses/GPL-3.0-only.txt). On first launch, scroll to the end of the agreement and accept to start the service. Quitting does not record acceptance.
 
 On Mac, open the DMG and drag CourseWatch into Applications. To upgrade, quit the old version from the menu bar before replacing it. Upgrades retain the existing data directory. Back up important data before replacing the application. Updates are installed manually. Historical packages and checksums are retained as described in their release records.
 
@@ -270,8 +270,14 @@ PRs are welcome, whether they fix bugs, improve documentation or add features.
 
 See the [contribution guidelines](CONTRIBUTING.md#english) for third-party sources, contribution licensing and protected logic.
 
-## Feedback and licensing
+## Feedback
 
 Report problems in [Issues](https://github.com/BeifengFlying/CourseWatch/issues), including the version and build number, system, learning platform and reproduction steps. Include redacted screenshots for page-specific issues. Do not publish accounts, cookies, databases or browser profiles. Review and redact logs before uploading.
 
-CourseWatch original material, including historical versions, is available under [GPL-3.0-only](LICENSE). Commercial use is allowed; redistribution must comply with GPLv3. See the [historical licensing notice](docs/legal/HISTORICAL_RELICENSING.md). Existing grants and [third-party licenses](THIRD_PARTY_NOTICES.md) remain in effect.
+## License
+
+New original material in this branch uses [PerryLink GPLNC-1.0](LICENSE), a source-available license, not an open-source license.
+
+- **No Claude.** Section 13 excludes Anthropic and other Excluded Parties. Do not submit covered code, documentation or patches to Claude, Claude Code or other excluded services.
+- **Commercial use and redistribution.** Commercial use is permitted subject to the license. Retain [LICENSE](LICENSE) and [NOTICE](NOTICE), mark changes and provide Corresponding Source as required by Section 6 when distributing binaries.
+- **Earlier versions.** [Existing grants](docs/legal/HISTORICAL_RELICENSING.md) and [third-party licenses](THIRD_PARTY_NOTICES.md) remain in effect.

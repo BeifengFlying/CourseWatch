@@ -2,7 +2,7 @@
 
 [简体中文](TERMS.md) · **English**
 
-Updated: 2026-12-14. CourseWatch software is distributed under [GPL-3.0-only](LICENSE). This document describes operation, third-party rules and risks; it does not impose additional terms on GPLv3 rights. See the [historical licensing notice](docs/legal/HISTORICAL_RELICENSING.md).
+Updated: 2026-12-31. CourseWatch software is distributed under [GPLNC-1.0](LICENSE). This document describes operation, third-party rules and risks; it does not impose additional terms on GPLNC-1.0 rights. See the [historical licensing notice](docs/legal/HISTORICAL_RELICENSING.md).
 
 Definitions: “Project” means the original CourseWatch code, documentation and applications provided by the maintainer. “User” means an individual or organization that downloads, installs, runs, modifies or redistributes the Project. “Learning Platform” means a third-party educational website to which the Project connects or provides a link. “Platform Data” means courses, homework, exams, dates, times, statuses and related content read from a Learning Platform, excluding personal schedules created by the User.
 
@@ -44,7 +44,7 @@ Definitions: “Project” means the original CourseWatch code, documentation an
 
 5.2 Users must independently verify homework, exams and deadlines, retain other reminder methods, and back up important items before upgrading or removing data. CourseWatch must not be used as the sole source of reminders. Completion marks within the application must not be treated as proof of submission to a platform.
 
-5.3 To the extent permitted by applicable law and unless otherwise agreed in writing, the Project is provided on an “as is” basis. Liability for missed homework, missed exams, effects on grades or academic progress, account restrictions, data loss or other losses arising from use of, or inability to use, the Project is governed by [GPLv3 Sections 15–17](LICENSE) and applicable law. Specific risks and the scope of liability are described in the [Beta Use Notice and Disclaimer](DISCLAIMER.md).
+5.3 To the extent permitted by applicable law and unless otherwise agreed in writing, the Project is provided on an “as is” basis. Liability for missed homework, missed exams, effects on grades or academic progress, account restrictions, data loss or other losses arising from use of, or inability to use, the Project is governed by [GPLNC-1.0 Sections 15–17](LICENSE) and applicable law. Specific risks and the scope of liability are described in the [Beta Use Notice and Disclaimer](DISCLAIMER.md).
 
 5.4 These Terms do not exclude or limit liability that cannot lawfully be excluded or limited, including liability for personal injury where exclusion is prohibited, liability for property loss caused by intentional misconduct or gross negligence where exclusion is prohibited, or other statutory rights.
 
@@ -68,13 +68,13 @@ Definitions: “Project” means the original CourseWatch code, documentation an
 
 ## 8. License and Redistribution
 
-8.1 GPL-3.0-only permits running, modifying and redistributing the covered software, including commercially. Conveying binaries requires making the Corresponding Source available as provided in GPLv3 Section 6. Retain notices and identify modifications as required by applicable licenses.
+8.1 GPLNC-1.0 grants no rights to Anthropic or other Excluded Parties. Licensees must not submit covered material to Claude, Claude Code or other tools or services excluded under Section 13. Conveying binaries requires making the Corresponding Source available as provided in GPLNC-1.0 Section 6. Retain notices and identify modifications as required by applicable licenses.
 
 8.2 The [historical licensing notice](docs/legal/HISTORICAL_RELICENSING.md) covers prior versions without revoking earlier grants. Third-party components retain their own terms.
 
 ## 9. Notices and Feature Confirmation
 
-9.1 The [Beta Disclaimer](DISCLAIMER.md) and [Privacy and Data Notice](PRIVACY.md) describe risks and data handling. Reading or accepting these notices is not a condition for exercising GPLv3 rights.
+9.1 The [Beta Disclaimer](DISCLAIMER.md) and [Privacy and Data Notice](PRIVACY.md) describe risks and data handling. Reading or accepting these notices is not a condition for exercising GPLNC-1.0 rights.
 
 9.4 Experimental features retain a separate enablement confirmation. The notice versions are `2026-12-14.1` for Chaoxing and `2026-12-14.u1` for Unipus. Earlier versions require confirmation again; model settings and keys are retained. For each platform and notice version, the local database stores the latest confirmation time and acknowledgement text without automatically uploading them. These records contain no identity or platform authorization evidence, do not establish compliant use, and do not replace adequate notice of important terms. Storage, backups and deletion are described in PRIVACY.md.
 
